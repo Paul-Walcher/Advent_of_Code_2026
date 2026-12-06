@@ -1,0 +1,20 @@
+Grid:
+Height: n
+Width: m
+
+Where n %2 == 1 and m % 2 == 1
+
+Number of connections:
+
+(m-1)*n + (n-1)*m
+= nm - n + nm - m
+= 2nm - n - m
+
+Not in the middle:
+
+Not connected by all four ends.
+
+Idea:
+Find all outer edges,
+step one step closer in,
+until there is only one number left.
