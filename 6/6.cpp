@@ -28,8 +28,16 @@ void add_outer_vertices_to_set(grid_t&, std::set<ull>&);
 
 void remove_id_from_grid(grid_t&, ull);
 bool is_on_outer_edge(grid_t&, ull);
-void get_outer_ring_in_order(grid_t&, std::vector<ull>&);
-void get_outer_ring_in_order(grid_t&, std::vector<ull>&, ull);
+
+void get_outer_ring(
+                    grid_t& grid,
+                    struct point_t& start_pos,
+                    ull start_corner,
+                    ull next_vertex,
+                    std::map<ull, struct point_t>& id_to_coord,
+                    std::map<struct point_t, ull>& coord_to_id,
+                    std::vector<ull>& ids_in_order
+                  );
 
 void get_grid(grid_t&);
 ull get_corner(grid_t&);
@@ -213,44 +221,63 @@ void remove_id_from_grid(grid_t& grid, ull id){
 bool is_on_outer_edge(grid_t& grid, ull id){
   return (grid[id].size() < 4);
 }
-void get_outer_ring_in_order(grid_t& grid, std::vector<ull>& ids_in_order){
-  get_outer_ring_in_order(grid, ids_in_order, get_corner(grid));
-}
 
-void get_outer_ring_in_order(grid_t& grid, std::vector<ull>& ids_in_order, ull starting_corner){
+void get_outer_ring(
+                    grid_t& grid,
+                    struct point_t& start_pos,
+                    ull start_corner,
+                    ull next_vertex,
+                    std::map<ull, struct point_t>& id_to_coord,
+                    std::map<struct point_t, ull>& coord_to_id,
+                    std::vector<ull>& ids_in_order
+                  ){
 
-  ull corner_id = starting_corner;
-  if (grid[corner_id].size() == 0){
-    ids_in_order.push_back(corner_id);
-    return;
-  }
-  ull next_id = *(grid[corner_id].begin());
+      ull last_vertex = start_corner;
 
-  ids_in_order.push_back(corner_id);
-  ids_in_order.push_back(next_id);
+      ids_in_order.push_back(start_corner);
 
-  std::set<ull> found_ids = {corner_id, next_id};
+      while (next_vertex != start_corner){
 
-  while (true){
-
-      ull fid;
-
-      std::set<ull>& conns = grid[next_id];
-      for (ull conn : conns){
-          if (is_on_outer_edge(grid, conn) && !found_ids.contains(conn)){
-            fid = conn;
-            break;
+          for (ull id : grid[next_vertex]){
+              if (is_on_outer_edge(grid, id) && id != last_vertex){
+                last_vertex = next_vertex;
+                next_vertex = id;
+                ids_in_order.push_back(last_vertex);
+                break;
+              }
           }
-      }
-      if (fid == next_id) break;
-      else{
-        next_id = fid;
-        ids_in_order.push_back(next_id);
-        found_ids.insert(next_id);
-      }
-  }
-}
 
+      }
+
+      int corner_div = ids_in_order.size() / 4;
+
+      std::vector<struct point_t> adds = {
+                                            {1LL, 0LL},
+                                            {0LL, 1LL},
+                                            {-1LL, 0LL},
+                                            {0LL, -1LL}
+                                          };
+
+      int add_index = 0;
+
+      struct point_t cpos {start_pos.x, start_pos.y};
+
+      for (int i = 0; i < ids_in_order.size(); i++){
+
+          coord_to_id[{cpos.x, cpos.y}] = ids_in_order[i];
+          id_to_coord[ids_in_order[i]] = {cpos.x, cpos.y};
+
+          if (i != 0 && i % corner_div == 0) add_index++;
+
+          struct point_t* ref = &adds[add_index];
+
+          cpos.x += ref->x;
+          cpos.y += ref->y;
+
+      }
+
+
+}
 
 ull solve2(){
 
@@ -260,82 +287,151 @@ ull solve2(){
   std::map<ull, struct point_t> id_to_coord;
   std::map<struct point_t, ull> coord_to_id;
 
-  bool all_vertices_mapped = false;
-  struct point_t starting_pos {0LL, 0LL};
-  ull starting_corner = get_corner(grid);
+  struct point_t startpos {0LL, 0LL};
 
-  while (!all_vertices_mapped){
+  ull start_corner = get_corner(grid);
+  ull next_vertex = *(grid[start_corner].begin()); //random
 
-      std::vector<ull> outer_ring;
-      get_outer_ring_in_order(grid, outer_ring, starting_corner);
+  while (grid.size() > 1){
 
-      struct point_t pos{starting_pos.x, starting_pos.y};
+    std::vector<ull> ids_in_order;
 
-      if (outer_ring.size() == 1){
-        id_to_coord[outer_ring[0]] = {pos.x, pos.y};
-        coord_to_id[{pos.x, pos.y}] = outer_ring[0];
-        all_vertices_mapped = true;
+    get_outer_ring(
+        grid,
+        startpos,
+        start_corner,
+        next_vertex,
+        id_to_coord,
+        coord_to_id,
+        ids_in_order
+    );
+
+    startpos.x += 1LL;
+    startpos.y += 1LL;
+
+    ull _start_corner;
+    ull _next_vertex;
+
+    for(ull id : grid[next_vertex]){
+      if (!is_on_outer_edge(grid, id)){
+        _start_corner = id;
         break;
       }
+    }
 
-      int run_d = outer_ring.size() / 4;
-      int or_index = 0;
+    ull third_vertex = ids_in_order[2];
 
-      for(int i = 0; i < run_d; i++){
-          id_to_coord[outer_ring[or_index]] = {pos.x, pos.y};
-          coord_to_id[{pos.x, pos.y}] = outer_ring[or_index];
-
-          or_index += 1;
-          pos.x += 1;
+    //has to be connected to _start_corner and third vertex
+    for (ull id : grid[third_vertex]){
+      if (grid[id].contains(_start_corner) && id != next_vertex){
+        _next_vertex = id;
+        break;
       }
-      for(int i = 0; i < run_d; i++){
-          id_to_coord[outer_ring[or_index]] = {pos.x, pos.y};
-          coord_to_id[{pos.x, pos.y}] = outer_ring[or_index];
+    }
 
-          or_index += 1;
-          pos.y += 1;
-      }
-      for(int i = 0; i < run_d; i++){
-          id_to_coord[outer_ring[or_index]] = {pos.x, pos.y};
-          coord_to_id[{pos.x, pos.y}] = outer_ring[or_index];
+    start_corner = _start_corner;
+    next_vertex = _next_vertex;
 
-          or_index += 1;
-          pos.x -= 1;
-      }
-      for(int i = 0; i < run_d; i++){
-          id_to_coord[outer_ring[or_index]] = {pos.x, pos.y};
-          coord_to_id[{pos.x, pos.y}] = outer_ring[or_index];
+    //removing all
+    for (ull id : ids_in_order){
+      remove_id_from_grid(grid, id);
+    }
 
-          or_index += 1;
-          pos.y -= 1;
-      }
-
-      //now remove get the next corner, then remove all vertices.
-      ull c1, c2;
-      c1 = (*grid[starting_corner].begin());
-      c2 = (*(std::next(grid[starting_corner].begin())));
-
-      for (ull id : grid[c1]){
-          if (grid[c2].contains(id) && id != starting_corner){
-              starting_corner = id;
-              break;
-          }
-      }
-
-      for(ull id : outer_ring){
-        remove_id_from_grid(grid, id);
-      }
-
-      //set the starting pos
-      starting_pos.x += 1;
-      starting_pos.y += 1;
   }
 
-  for (auto p : id_to_coord){
+  ull last_id = (grid.begin()->first);
 
-      std::cout << p.first << " : (" << p.second.x << ", " << p.second.y << ")\n";
+  coord_to_id[{startpos.x, startpos.y}] = last_id;
+  id_to_coord[last_id] = {startpos.x, startpos.y};
+
+  //now we reformat
+  struct point_t g1, g2, g3, r1, r2, r3;
+
+  g1 = id_to_coord[1ULL];
+  g2 = id_to_coord[2ULL];
+  g3 = id_to_coord[3ULL];
+
+  r1 = {47LL, 30LL};
+  r2 = {29LL, 59LL};
+  r3 = {56LL, 35LL};
+
+  struct point_t g12, g13, g23, r12, r13, r23;
+
+  g12 = {g2.x - g1.x, g2.y - g1.y};
+  g13 = {g3.x - g1.x, g3.y - g1.y};
+  g23 = {g3.x - g2.x, g3.y - g2.y};
+
+  r12 = {r2.x - r1.x, r2.y - r1.y};
+  r13 = {r3.x - r1.x, r3.y - r1.y};
+  r23 = {r3.x - r2.x, r3.y - r2.y};
+
+
+  std::vector<struct point_t*> _G = {&g1, &g2, &g3};
+  std::vector<struct point_t*> _R = {&r1, &r2, &r3};
+
+  std::vector<struct point_t*> G {&g12, &g13, &g23};
+  std::vector<struct point_t*> R {&r12, &r13, &r23};
+
+  for (int i = 0; i < 3; i++){
+      struct point_t* p1 = _G[i];
+      struct point_t* p2 = _R[i];
+
+      std::cout << p1->x << "," << p1->y << " | " << p2->x << "," << p2->y << "\n";
   }
 
+  std::cout << "\n____________\n";
+
+  for (int i = 0; i < 3; i++){
+      struct point_t* p1 = G[i];
+      struct point_t* p2 = R[i];
+
+      std::cout << p1->x << "," << p1->y << " | " << p2->x << "," << p2->y << "\n";
+  }
+
+  bool flipped = false;
+
+  for (int i = 0; i < 3; i++){
+
+    struct point_t* p1 = G[i];
+    struct point_t* p2 = R[i];
+
+    if (std::abs(p1->x) == std::abs(p1->y)) continue;
+
+    if (std::abs(p1->x) == std::abs(p2->y) && std::abs(p1->y) == std::abs(p2->x)){
+      flipped = true;
+      break;
+    }
+  }
+
+    if (flipped){
+
+      for(int i = 0; i < 3; i++){
+        struct point_t* ref = G[i];
+
+        ll save = ref->x;
+        ref->x = ref->y;
+        ref->y = save;
+      }
+
+    }
+
+    ll xmul = 1LL;
+    ll ymul = 1LL;
+
+    if (g12.x * r12.x < 0LL) xmul = -1LL;
+    if (g12.y * r12.y < 0LL) ymul = -1LL;
+
+    for(int i = 0; i < 3; i++){
+      struct point_t* ref = G[i];
+
+      ref->x *= xmul;
+      ref->y *= ymul;
+    }
+
+
+  struct point_t P = id_to_coord[2026ULL];
+
+  std::cout << "2026: " << P.x << "," << P.y << "\n";
 
   return 0ULL;
 }

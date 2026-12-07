@@ -33,7 +33,6 @@ struct instruction{
 
 std::vector<struct instruction> get_instructions();
 ull octalize(ull number);
-bool was_already_found(ull number, std::map<int, std::set<ull>>& M);
 
 ull solve();
 ull solve2();
