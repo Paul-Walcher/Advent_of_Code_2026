@@ -1,7 +1,4 @@
 
-#include "aoc_std.h"
-
-
 namespace aoc{
 
   //GRID
@@ -47,9 +44,9 @@ namespace aoc{
           this->grid.push_back(vec);
         }
 
-        this->create_id_function =    [](const Grid2D<T, number_t>& g2d)
+        this->create_id_function =    [=](const Grid2D<T, number_t>& g2d)
                                       {
-                                        return Grid2D<T, number_t>::standard_id_function(g2d);
+                                        return func(g2d);
                                       };
 
   }
@@ -71,12 +68,13 @@ namespace aoc{
   }
 
   template<class T, class number_t>
-  typename Grid2D<T, number_t>::identifier_t Grid2D<T, number_t>::standard_id_function(const Grid2D<T, number_t>& grid2d){
+  template<class X>
+  typename Grid2D<T, number_t>::identifier_t Grid2D<T, number_t>::standard_id_function(const Grid2D<X, number_t>& grid2d){
 
     std::string back;
 
-    for(const std::vector<char>& row : grid2d.grid){
-      for(const T& n : row){
+    for(const std::vector<X>& row : grid2d.grid){
+      for(const X& n : row){
         back += std::to_string(n);
       }
     }
@@ -204,6 +202,26 @@ namespace aoc{
 
   template<class T, class number_t>
   template<class diff_number_t>
+  const T& Grid2D<T, number_t>::at_tile(const diff_number_t tile_number) const{
+
+    struct pos_t<number_t> pos = to_pos(tile_number);
+    return grid[pos.y][pos.x];
+  }
+
+  template<class T, class number_t>
+  template<class diff_number_t>
+  const std::vector<T>& Grid2D<T, number_t>::operator[](const diff_number_t idx) const{
+    return grid[idx];
+  }
+
+  template<class T, class number_t>
+  template<class diff_number_t>
+  const T& Grid2D<T, number_t>::operator[](const struct pos_t<diff_number_t>& pos) const{
+    return grid[pos.y][pos.x];
+  }
+
+  template<class T, class number_t>
+  template<class diff_number_t>
   T& Grid2D<T, number_t>::at_tile(const diff_number_t tile_number){
 
     struct pos_t<number_t> pos = to_pos(tile_number);
@@ -220,6 +238,24 @@ namespace aoc{
   template<class diff_number_t>
   T& Grid2D<T, number_t>::operator[](const struct pos_t<diff_number_t>& pos){
     return grid[pos.y][pos.x];
+  }
+
+  //row adding
+
+  template<class T, class number_t>
+  Grid2D<T, number_t>& Grid2D<T, number_t>::operator<<(const std::vector<T>& row){
+    grid.push_back(row);
+    return (*this);
+  }
+
+  template<class T, class number_t>
+  Grid2D<T, number_t>& Grid2D<T, number_t>::operator<<(const std::string& row){
+
+    std::vector<char> V;
+    for(const char& c : row) V.push_back(c);
+
+    grid.push_back(V);
+    return (*this);
   }
 
   //struct pos_t

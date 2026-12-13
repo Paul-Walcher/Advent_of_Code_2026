@@ -3,14 +3,16 @@
 #include <string>
 #include <filesystem>
 
+
 std::string get_compile_string(const std::string& fname){
 
   std::string compile_string;
   compile_string += "g++ -o ";
   compile_string += fname + ".exe ";
-  compile_string += "aoc_std.o ";
   compile_string += fname + ".cpp ";
   compile_string += "-I . ";
+  compile_string += "-L . ";
+  compile_string += "-laoc_std";
 
   return compile_string;
 }
