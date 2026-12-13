@@ -205,12 +205,6 @@ bool guess_additional_traces(grid_t& grid){
         connections_possible = 2;
       }
 
-      if (connections_impossible >= 3){
-        //no further connections possible
-        grid[y][x] = OBSTACLE;
-        change_occured = true;
-      }
-
       if (connections_possible == 2){
 
         if (cst.top == connection::CONNECTION_POSSIBLE && cst.bottom == connection::CONNECTION_POSSIBLE){
