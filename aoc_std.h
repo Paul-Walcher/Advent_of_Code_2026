@@ -21,6 +21,7 @@ Header for aoc standard functions.
 #include <memory>
 #include <algorithm>
 #include <utility>
+#include <limits>
 
 namespace aoc{
 
@@ -38,12 +39,61 @@ namespace aoc{
   template<class T, class number_t>
   class Graph;
 
+  //CONCEPTS
+
+
+  template<class X, class T, class number_t>
+  concept node_input_iterator_t = std::input_iterator<X> && std::same_as<std::iter_value_t<X>, std::shared_ptr<typename Graph<T, number_t>::Node>>;
+
+  template<class T, class I, class number_t, class X>
+  concept node_output_iterator_t = std::output_iterator<I, X> && std::same_as<std::iter_value_t<X>, std::shared_ptr<typename Graph<T, number_t>::Node>>;
+
+  template<class X, class T, class number_t>
+  concept value_node_map_t = (
+                                std::same_as<X, std::map<T, std::shared_ptr<typename Graph<T, number_t>::Node>>>
+                                ||
+                                std::same_as<X, std::unordered_map<T, std::shared_ptr<typename Graph<T, number_t>::Node>>>
+                              );
+
+  template<class X, class T, class number_t>
+  concept edge_list_initializer_t = (
+                                      std::input_iterator<X>
+                                      &&
+                                      std::same_as<std::iter_value_t<X>, std::pair<std::shared_ptr<typename Graph<T, number_t>::Node>, number_t>>
+                                      );
+
+  template<class X, class I, class T, class number_t>
+  concept edge_list_receiver_t = (
+                                      std::output_iterator<X, I>
+                                      &&
+                                      std::same_as<std::iter_value_t<X>, std::pair<std::shared_ptr<typename Graph<T, number_t>::Node>, number_t>>
+                                      );
+
+  template<class X, class T, class number_t>
+  concept graph_connection_initializer_t = (
+                                  std::input_iterator<X>
+                                  &&
+                                  std::same_as< std::iter_value_t<X>, std::pair<number_t, number_t > >
+                                  );
+
+  template<class X, class I, class T, class number_t>
+  concept node_list_receiver_t = (
+                                    std::output_iterator<X, I>
+                                    &&
+                                    std::same_as< std::iter_value_t<X>, std::shared_ptr<typename Graph<T, number_t>::Node >>
+                                  );
+
+
+
+  //DECLARATIONS
+
 
   template<class T, class number_t = long long int>
   class Grid2D{
 
     public:
 
+      typedef T value_t;
       typedef number_t coord_t;
       typedef std::string identifier_t;
       typedef std::vector<std::vector<T>> grid_t;
@@ -139,6 +189,8 @@ namespace aoc{
   template<class number_t = long long int>
   struct pos_t{
 
+    typedef number_t value_t;
+
     number_t x = 0;
     number_t y = 0;
 
@@ -233,34 +285,53 @@ namespace aoc{
 
     public:
 
+      typedef T value_t;
       typedef number_t distance_t;
 
-      class Node{
+    protected:
+
+      class Node : public std::enable_shared_from_this<Node> {
+
+        protected:
+
+          T id;
+          std::unordered_map<std::shared_ptr<Node>, number_t> edges;
+
+          bool add_directed_edge(const std::shared_ptr<Node>&, number_t);
+          bool add_undirected_edge(const std::shared_ptr<Node>&, number_t);
+          //If any of these two functions return true, a existing connection was overwritten
+          bool remove_directed_edge(const std::shared_ptr<Node>&);
+          bool remove_undirected_edge(const std::shared_ptr<Node>&);
+          //returns true if a connection existed and the connection was removed
+
+          friend class Graph;
+          template<class X, class diff_number_t>
+          friend std::string std::to_string(const Node&);
 
         public:
 
-          T content;
-          std::unordered_map<std::shared_ptr<Node>, number_t> edges;
-
           Node();
-          Node(T);
+          Node(const T&);
 
-          template<class iterator_t>
-          Node(T, iterator_t, iterator_t);
+          template<edge_list_initializer_t<T, number_t> iterator_t>
+          Node(const T&, iterator_t, iterator_t);
 
-          Node(const Node&) = default;
+          Node(const Node&) = delete;
+          Node& operator=(const Node&) = delete;
 
-          bool connected(const Node&) const;
-          number_t distance(const Node&) const;
+          bool connected(const std::shared_ptr<Node>&) const;
+          number_t distance(const std::shared_ptr<Node>&) const;
 
-          bool add_directed_edge(Node&, number_t);
-          bool add_undirected_edge(Node&, number_t);
-          //If any of these two functions return true, a existing connection was overwritten
-          bool remove_directed_edge(Node&);
-          bool remove_undirected_edge(Node&);
-          //returns true if a connection existed and the connection was removed
+          const T& get_id() const;
 
-          Node& operator=(const Node&) = default;
+          template<class I, edge_list_receiver_t<I, T, number_t> iterator_t>
+          void get_edges(iterator_t, iterator_t) const;
+          //takes a unordered map and returns the edges
+          //iterator should be of type map or unordered map<std::shared_ptr<const Node>, number_t>
+
+          //shared from this
+          std::shared_ptr<Node> get_shared_ptr();
+          std::shared_ptr<const Node> get_shared_ptr() const;
 
       };
 
@@ -268,34 +339,58 @@ namespace aoc{
 
     protected:
 
-      std::unordered_set<std::shared_ptr<Node>> nodes;
-      std::unordered_map<T, std::unordered_set<std::shared_ptr<Node>>> value_to_nodes;
+      std::unordered_map<size_t, std::shared_ptr<Node>> nodes;
+      //maps the hash to the node
+
+      template<class X, class diff_number_t>
+      friend std::string std::to_string(const Graph&);
 
     public:
 
+      using node_t = Node;
+
       Graph();
 
-      template<class iterator_t>
-      Graph(iterator_t, iterator_t);
+      template<class node_id_iterator_t, graph_connection_initializer_t<T, number_t> connection_iterator_t>
+      Graph(node_id_iterator_t, node_id_iterator_t, connection_iterator_t, connection_iterator_t);
 
       Graph(const Graph&) = default;
 
-      Node& create_node();
-      Node& create_node(T);
+      template<class I, node_list_receiver_t<I, T, number_t> iterator_t>
+      void get_nodes(iterator_t, iterator_t);
+      //needs to be an iterator from container<std::shared_ptr<const Node>>
 
-      bool add_node(const Node&);
-      //returns true if the given node was not previously contained
+      std::shared_ptr<Node> create_node();
+      std::shared_ptr<Node> create_node(const T&);
 
-      template<class iterator_t>
-      Node& create_node(T, iterator_t, iterator_t);
+      template<edge_list_initializer_t<T, number_t> iterator_t>
+      std::shared_ptr<Node> create_node(const T&, iterator_t, iterator_t);
+      //iterator is either container<map/unordered map<shared_ptr<const Node>, number_t>>::iterator or container<const T&, number_t>::iterator
 
-      bool connected(const Node&, const Node&) const;
+      bool connected(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
       //checks if two nodes are connected
 
-      const std::unordered_set<std::shared_ptr<Node>>& get_nodes() const;
-      const std::unordered_set<std::shared_ptr<Node>>& get_nodes_by_value(const T&) const;
+      bool add_directed_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&, number_t) const;
+      bool add_undirected_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&, number_t) const;
+      //If any of these two functions return true, a existing connection was overwritten
+      bool remove_directed_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
+      bool remove_undirected_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
 
-      bool contains_node(const Node&) const;
+      bool add_directed_edge(const T&, const T&, number_t) const;
+      bool add_undirected_edge(const T&, const T&, number_t) const;
+      //If any of these two functions return true, a existing connection was overwritten
+      bool remove_directed_edge(const T&, const T&) const;
+      bool remove_undirected_edge(const T&, const T&) const;
+
+      //should be of type container<std::shared_ptr<const Node>>::iterator
+
+      std::shared_ptr<Node> get_node(const T&) const;
+
+      template<class I, node_list_receiver_t<I, T, number_t> iterator_t>
+      void get_nodes(iterator_t, iterator_t) const;
+
+      bool contains_node(const std::shared_ptr<Node>&) const;
+      bool contains_node(const T&) const;
 
       Grid2D<number_t, number_t> get_connection_matrix() const;
 
@@ -330,6 +425,12 @@ namespace std{
 
   template<class T>
   std::string to_string(const aoc::MinHeap<T>&);
+
+  template<class T, class number_t>
+  std::string to_string(const aoc::Graph<T, number_t>&);
+
+  template<class T, class number_t>
+  std::string to_string(const typename aoc::Graph<T, number_t>::Node&);
 
 }
 
