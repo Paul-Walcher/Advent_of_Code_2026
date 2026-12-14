@@ -2,6 +2,9 @@
 Header for aoc standard functions.
 */
 
+#ifndef __AOC_STD__
+#define __AOC_STD__
+
 #include <string>
 #include <algorithm>
 #include <vector>
@@ -9,11 +12,32 @@ Header for aoc standard functions.
 #include <stdexcept>
 #include <iterator>
 #include <sstream>
+#include <concepts>
+#include <tuple>
+#include <set>
+#include <unordered_set>
+#include <map>
+#include <unordered_map>
+#include <memory>
+#include <algorithm>
+#include <utility>
 
 namespace aoc{
 
+  //DECLARATIONS
+
+  template<class T, class number_t>
+  class Grid2D;
+
   template<class number_t>
   struct pos_t;
+
+  template<class T>
+  class MinHeap;
+
+  template<class T, class number_t>
+  class Graph;
+
 
   template<class T, class number_t = long long int>
   class Grid2D{
@@ -35,6 +59,9 @@ namespace aoc{
       Grid2D();
       Grid2D(const grid_t&);
       Grid2D(const std::function<T(number_t, number_t)>&, const std::vector<number_t>&);
+
+      //copy constructor
+      Grid2D(const Grid2D<T, number_t>&) = default;
 
       //general functions
 
@@ -74,6 +101,10 @@ namespace aoc{
       //right on the current row, if it reaches the end it goes to the next line
       //Modifies the given position, and returns the new tile it lands on
       //If the position that was reached is invalid, an error is raised
+      void clear();
+      //empties the grid
+      bool empty() const;
+      //returns if the grid is empty
 
 
       //access operators
@@ -98,7 +129,9 @@ namespace aoc{
 
       //adding rows
       Grid2D<T, number_t>& operator<<(const std::vector<T>&);
-      Grid2D<T, number_t>& operator<<(const std::string&);
+      Grid2D<T, number_t>& operator<<(const std::string&) requires std::same_as<T, char>;
+
+      Grid2D<T, number_t>& operator=(const Grid2D<T, number_t>&) = default;
 
 
   };
@@ -138,7 +171,7 @@ namespace aoc{
 
     protected:
 
-      unsigned int capacity_increase = 1;
+      unsigned int capacity_increase = 1U;
       //the amount of new capacity if it runs out
       unsigned int heapsize = 0;
 
@@ -161,6 +194,8 @@ namespace aoc{
 
       MinHeap();
       MinHeap(const std::function<bool(const T&, const T&)>&);
+      //copy constructor
+      MinHeap(const MinHeap<T>&) = default;
 
       template<class iterator_t>
       MinHeap(iterator_t, iterator_t);
@@ -180,9 +215,103 @@ namespace aoc{
 
       void set_compare_function(const std::function<bool(const T&, const T&)>&);
 
+      void clear();
+      //empties the min heap
+      bool empty() const;
+      //if the min heap is empty
+
+      //operator=
+      MinHeap<T>& operator=(const MinHeap<T>&) = default;
+
   };
 
+  //=====================
+  // GRAPH
+  //=====================
+  template<class T, class number_t = long long int>
+  class Graph{
+
+    public:
+
+      typedef number_t distance_t;
+
+      class Node{
+
+        public:
+
+          T content;
+          std::unordered_map<std::shared_ptr<Node>, number_t> edges;
+
+          Node();
+          Node(T);
+
+          template<class iterator_t>
+          Node(T, iterator_t, iterator_t);
+
+          Node(const Node&) = default;
+
+          bool connected(const Node&) const;
+          number_t distance(const Node&) const;
+
+          bool add_directed_edge(Node&, number_t);
+          bool add_undirected_edge(Node&, number_t);
+          //If any of these two functions return true, a existing connection was overwritten
+          bool remove_directed_edge(Node&);
+          bool remove_undirected_edge(Node&);
+          //returns true if a connection existed and the connection was removed
+
+          Node& operator=(const Node&) = default;
+
+      };
+
+      //inner vars
+
+    protected:
+
+      std::unordered_set<std::shared_ptr<Node>> nodes;
+      std::unordered_map<T, std::unordered_set<std::shared_ptr<Node>>> value_to_nodes;
+
+    public:
+
+      Graph();
+
+      template<class iterator_t>
+      Graph(iterator_t, iterator_t);
+
+      Graph(const Graph&) = default;
+
+      Node& create_node();
+      Node& create_node(T);
+
+      bool add_node(const Node&);
+      //returns true if the given node was not previously contained
+
+      template<class iterator_t>
+      Node& create_node(T, iterator_t, iterator_t);
+
+      bool connected(const Node&, const Node&) const;
+      //checks if two nodes are connected
+
+      const std::unordered_set<std::shared_ptr<Node>>& get_nodes() const;
+      const std::unordered_set<std::shared_ptr<Node>>& get_nodes_by_value(const T&) const;
+
+      bool contains_node(const Node&) const;
+
+      Grid2D<number_t, number_t> get_connection_matrix() const;
+
+      Graph& operator=(const Graph&) = default;
+  };
+
+
+  //=====================
+  // GENERAL FUNCTIONS
+  //=====================
+
   std::string __int128_to_string(__int128 value);
+
+  template<class number_t>
+  number_t manhattan(const struct pos_t<number_t>&, const struct pos_t<number_t>&);
+
 }
 
 namespace std{
@@ -206,3 +335,6 @@ namespace std{
 
 #include "aoc_std.tpp"
 #include "min_heap.tpp"
+#include "graph.tpp"
+
+#endif

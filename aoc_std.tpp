@@ -198,6 +198,16 @@ namespace aoc{
     return (ctile - n_tiles);
   }
 
+  template<class T, class number_t>
+  void Grid2D<T, number_t>::clear(){
+    grid.clear();
+  }
+
+  template<class T, class number_t>
+  bool Grid2D<T, number_t>::empty() const {
+    return (height() == 0);
+  }
+
   //access functions
 
   template<class T, class number_t>
@@ -249,7 +259,7 @@ namespace aoc{
   }
 
   template<class T, class number_t>
-  Grid2D<T, number_t>& Grid2D<T, number_t>::operator<<(const std::string& row){
+  Grid2D<T, number_t>& Grid2D<T, number_t>::operator<<(const std::string& row) requires std::same_as<T, char> {
 
     std::vector<char> V;
     for(const char& c : row) V.push_back(c);
@@ -371,6 +381,11 @@ namespace aoc{
 
       std::reverse(result.begin(), result.end());
       return result;
+  }
+
+  template<class number_t>
+  number_t manhattan(const struct pos_t<number_t>& p1, const struct pos_t<number_t>& p2){
+    return (std::abs(p1.x - p2.x) + std::abs(p1.y - p2.y));
   }
 
 }

@@ -194,6 +194,21 @@ namespace aoc{
     return (*ret);
   }
 
+
+  template<class T>
+  void MinHeap<T>::clear(){
+
+    elements.clear();
+
+    capacity_increase = 1U;
+    heapsize = 0;
+  }
+
+  template<class T>
+  bool MinHeap<T>::empty() const {
+    return (heapsize == 0);
+  }
+
 }
 
 namespace std{

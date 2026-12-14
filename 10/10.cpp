@@ -25,7 +25,17 @@ void get_input(std::vector<Grid2D<char>>& grids){
 
   std::string line;
 
-  while (std::getline(std::cin, line)) current_grid << line;
+  while (std::getline(std::cin, line)) {
+
+    if (line.empty()){
+      grids.push_back(current_grid);
+      current_grid.clear();
+    }
+    else{
+      current_grid << line;
+    }
+
+  }
 
   grids.push_back(current_grid);
 
@@ -36,8 +46,6 @@ __int128 solve(){
   std::vector<Grid2D<char>> grids;
 
   get_input(grids);
-
-  std::cout << std::to_string(grids[0]) << "\n";
 
   return 0;
 }
