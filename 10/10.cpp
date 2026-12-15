@@ -136,7 +136,7 @@ std::tuple<__int128, struct pos_t<distance_t>, struct pos_t<distance_t>>
     }
 
     for(const auto& edge : removed_edges){
-      graph.add_directed_edge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));
+      graph.add_directed_edge(std::get<0>(edge)->id, std::get<1>(edge)->id, std::get<2>(edge));
     }
 
   }
@@ -203,11 +203,18 @@ __int128 move_robots_to_shelter(const Grid2D<char>& given_grid){
 
   Grid2D<char>& g1 = grid;
 
-  auto x = min_way_for_robot(G, robot_positions, shelter_positions);
+  int robots = robot_positions.size();
+  for(int i = 0; i < robots; i++){
 
-  std::cout << aoc::to_string(std::get<0>(x)) << ", " << std::get<1>(x) << ", " << std::get<2>(x) << "\n";
+    auto ret = min_way_for_robot(G, robot_positions, shelter_positions);
 
-  return 1;
+    robot_positions.erase(std::find(robot_positions.begin(), robot_positions.end(), std::get<1>(ret)));
+    shelter_positions.erase(std::find(shelter_positions.begin(), shelter_positions.end(), std::get<2>(ret)));
+
+    min_paths_length += std::get<0>(ret);
+  }
+
+  return min_paths_length;
 }
 
 __int128 solve(){

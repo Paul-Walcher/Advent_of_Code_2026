@@ -135,7 +135,7 @@ namespace aoc{
       throw std::runtime_error("Pop was called while heap was empty!");
     }
 
-    T& ret = elements[0];
+    T ret = std::move(elements[0]);
 
     elements[0] = elements[heapsize - 1U];
 
