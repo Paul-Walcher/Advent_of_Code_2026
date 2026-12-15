@@ -3,28 +3,19 @@ namespace aoc{
 
   //GRID
 
-  template<class T, class number_t>
-  Grid2D<T, number_t>::Grid2D(){
-    this->create_id_function =    [](const Grid2D<T, number_t>& g2d)
-                                  {
-                                    return Grid2D<T, number_t>::standard_id_function(g2d);
-                                  };
+  template<class T, class number_t, class Identifier>
+  Grid2D<T, number_t, Identifier>::Grid2D(){
   }
 
-  template<class T, class number_t>
-  Grid2D<T, number_t>::Grid2D(const grid_t& init_grid){
+  template<class T, class number_t, class Identifier>
+  Grid2D<T, number_t, Identifier>::Grid2D(const grid_t& init_grid){
 
     this->grid = init_grid;
 
-    this->create_id_function =    [](const Grid2D<T, number_t>& g2d)
-                                  {
-                                    return Grid2D<T, number_t>::standard_id_function(g2d);
-                                  };
-
   }
 
-  template<class T, class number_t>
-  Grid2D<T, number_t>::Grid2D(
+  template<class T, class number_t, class Identifier>
+  Grid2D<T, number_t, Identifier>::Grid2D(
                                 const std::function<T(number_t, number_t)>& func,
                                 const std::vector<number_t>& rowlengths
                               ){
@@ -44,63 +35,71 @@ namespace aoc{
           this->grid.push_back(vec);
         }
 
-        this->create_id_function =    [=](const Grid2D<T, number_t>& g2d)
-                                      {
-                                        return func(g2d);
-                                      };
-
   }
 
   //identifier function
 
-  template<class T, class number_t>
-  typename Grid2D<T, number_t>::identifier_t Grid2D<T, number_t>::standard_id_function(const Grid2D<char, number_t>& grid2d){
-
-    std::string back;
-
-    for(const std::vector<char>& row : grid2d.grid){
-      for(const char& c : row){
-        back += c;
-      }
-    }
-
-    return back;
-  }
-
-  template<class T, class number_t>
-  template<class X>
-  typename Grid2D<T, number_t>::identifier_t Grid2D<T, number_t>::standard_id_function(const Grid2D<X, number_t>& grid2d){
-
-    std::string back;
-
-    for(const std::vector<X>& row : grid2d.grid){
-      for(const X& n : row){
-        back += std::to_string(n);
-      }
-    }
-
-    return back;
-  }
 
   //general functions
-  template<class T, class number_t>
-  number_t Grid2D<T, number_t>::height() const {
+  template<class T, class number_t, class Identifier>
+  number_t Grid2D<T, number_t, Identifier>::height() const {
     return static_cast<number_t>(this->grid.size());
   }
 
-  template<class T, class number_t>
-  number_t Grid2D<T, number_t>::width(const number_t row_index) const {
+  template<class T, class number_t, class Identifier>
+  number_t Grid2D<T, number_t, Identifier>::width(const number_t row_index) const {
     return static_cast<number_t>(this->grid[row_index].size());
   }
 
-  template<class T, class number_t>
-  typename Grid2D<T, number_t>::identifier_t Grid2D<T, number_t>::id() const{
-    return Grid2D<T, number_t>::create_id_function((*this));
+  template<class T, class number_t, class Identifier>
+  Identifier Grid2D<T, number_t, Identifier>::to_id() const{
+    return to_id_function((*this));
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
+  void Grid2D<T, number_t, Identifier>::from_id(const Identifier& id) {
+
+    clear();
+    from_id_function((*this), id);
+  }
+
+  template<class T, class number_t, class Identifier>
+  std::tuple<
+              typename Grid2D<T, number_t, Identifier>::to_id_function_t,
+              typename Grid2D<T, number_t, Identifier>::from_id_function_t
+            >
+  Grid2D<T, number_t, Identifier>::set_id_functions(
+                    const typename Grid2D<T, number_t, Identifier>::to_id_function_t& to_id_f,
+                    const typename Grid2D<T, number_t, Identifier>::from_id_function_t& from_id_f
+                  ){
+
+    std::tuple<
+                typename Grid2D<T, number_t, Identifier>::to_id_function_t,
+                typename Grid2D<T, number_t, Identifier>::from_id_function_t
+              > prev_functions = std::make_tuple(
+                                                  [&](const Grid2D<T, number_t, Identifier>& grid)
+                                                  {Identifier ident; return ident;},
+
+                                                  [&](Grid2D<T, number_t, Identifier>& grid, const Identifier& id){
+                                                    grid.clear();
+                                                  }
+                                                  );
+
+    if (id_functions_set){
+      prev_functions = std::make_tuple(to_id_function, from_id_function);
+    }
+
+    id_functions_set = true;
+
+    to_id_function = to_id_f;
+    from_id_function = from_id_f;
+
+    return prev_functions;
+  }
+
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  bool Grid2D<T, number_t>::inside(const struct pos_t<diff_number_t>& pos) const{
+  bool Grid2D<T, number_t, Identifier>::inside(const struct pos_t<diff_number_t>& pos) const{
 
     number_t x = static_cast<number_t>(pos.x);
     number_t y = static_cast<number_t>(pos.y);
@@ -109,14 +108,14 @@ namespace aoc{
     return true;
   }
 
-  template<class T, class number_t>
-  bool Grid2D<T, number_t>::inside(number_t tile) const {
+  template<class T, class number_t, class Identifier>
+  bool Grid2D<T, number_t, Identifier>::inside(number_t tile) const {
     return (tile >= 0 && tile < max_tile());
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  number_t Grid2D<T, number_t>::as_tile(const struct pos_t<diff_number_t>& pos) const{
+  number_t Grid2D<T, number_t, Identifier>::as_tile(const struct pos_t<diff_number_t>& pos) const{
 
     if (!inside<diff_number_t>(pos)){
       throw std::out_of_range("The provided position is not inside the grid!");
@@ -133,8 +132,8 @@ namespace aoc{
     return tile;
   }
 
-  template<class T, class number_t>
-  struct pos_t<number_t> Grid2D<T, number_t>::to_pos(const number_t tile) const{
+  template<class T, class number_t, class Identifier>
+  struct pos_t<number_t> Grid2D<T, number_t, Identifier>::to_pos(const number_t tile) const{
 
     if (tile < 0 || tile >= max_tile()){
       throw std::out_of_range("The provided tile is not inside the grid!");
@@ -161,8 +160,8 @@ namespace aoc{
     return pos;
   }
 
-  template<class T, class number_t>
-  number_t Grid2D<T, number_t>::max_tile() const{
+  template<class T, class number_t, class Identifier>
+  number_t Grid2D<T, number_t, Identifier>::max_tile() const{
 
     number_t mtile = 0;
 
@@ -172,9 +171,9 @@ namespace aoc{
     return mtile;
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  number_t Grid2D<T, number_t>::move_right(struct pos_t<diff_number_t>& pos, number_t n_tiles) const{
+  number_t Grid2D<T, number_t, Identifier>::move_right(struct pos_t<diff_number_t>& pos, number_t n_tiles) const{
 
     number_t ctile = as_tile<diff_number_t>(pos);
     struct pos_t<number_t> new_pos = to_pos(ctile + n_tiles);
@@ -185,9 +184,9 @@ namespace aoc{
     return (ctile + n_tiles);
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  number_t Grid2D<T, number_t>::move_left(struct pos_t<diff_number_t>& pos, number_t n_tiles) const{
+  number_t Grid2D<T, number_t, Identifier>::move_left(struct pos_t<diff_number_t>& pos, number_t n_tiles) const{
 
     number_t ctile = as_tile<diff_number_t>(pos);
     struct pos_t<number_t> new_pos = to_pos(ctile - n_tiles);
@@ -198,68 +197,68 @@ namespace aoc{
     return (ctile - n_tiles);
   }
 
-  template<class T, class number_t>
-  void Grid2D<T, number_t>::clear(){
+  template<class T, class number_t, class Identifier>
+  void Grid2D<T, number_t, Identifier>::clear(){
     grid.clear();
   }
 
-  template<class T, class number_t>
-  bool Grid2D<T, number_t>::empty() const {
+  template<class T, class number_t, class Identifier>
+  bool Grid2D<T, number_t, Identifier>::empty() const {
     return (height() == 0);
   }
 
   //access functions
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  const T& Grid2D<T, number_t>::at_tile(const diff_number_t tile_number) const{
+  const T& Grid2D<T, number_t, Identifier>::at_tile(const diff_number_t tile_number) const{
 
     struct pos_t<number_t> pos = to_pos(tile_number);
     return grid[pos.y][pos.x];
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  const std::vector<T>& Grid2D<T, number_t>::operator[](const diff_number_t idx) const{
+  const std::vector<T>& Grid2D<T, number_t, Identifier>::operator[](const diff_number_t idx) const{
     return grid[idx];
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  const T& Grid2D<T, number_t>::operator[](const struct pos_t<diff_number_t>& pos) const{
+  const T& Grid2D<T, number_t, Identifier>::operator[](const struct pos_t<diff_number_t>& pos) const{
     return grid[pos.y][pos.x];
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  T& Grid2D<T, number_t>::at_tile(const diff_number_t tile_number){
+  T& Grid2D<T, number_t, Identifier>::at_tile(const diff_number_t tile_number){
 
     struct pos_t<number_t> pos = to_pos(tile_number);
     return grid[pos.y][pos.x];
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  std::vector<T>& Grid2D<T, number_t>::operator[](const diff_number_t idx){
+  std::vector<T>& Grid2D<T, number_t, Identifier>::operator[](const diff_number_t idx){
     return grid[idx];
   }
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   template<class diff_number_t>
-  T& Grid2D<T, number_t>::operator[](const struct pos_t<diff_number_t>& pos){
+  T& Grid2D<T, number_t, Identifier>::operator[](const struct pos_t<diff_number_t>& pos){
     return grid[pos.y][pos.x];
   }
 
   //row adding
 
-  template<class T, class number_t>
-  Grid2D<T, number_t>& Grid2D<T, number_t>::operator<<(const std::vector<T>& row){
+  template<class T, class number_t, class Identifier>
+  Grid2D<T, number_t, Identifier>& Grid2D<T, number_t, Identifier>::operator<<(const std::vector<T>& row){
     grid.push_back(row);
     return (*this);
   }
 
-  template<class T, class number_t>
-  Grid2D<T, number_t>& Grid2D<T, number_t>::operator<<(const std::string& row) requires std::same_as<T, char> {
+  template<class T, class number_t, class Identifier>
+  Grid2D<T, number_t, Identifier>& Grid2D<T, number_t, Identifier>::operator<<(const std::string& row) requires std::same_as<T, char> {
 
     std::vector<char> V;
     for(const char& c : row) V.push_back(c);

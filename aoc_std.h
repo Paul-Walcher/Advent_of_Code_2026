@@ -27,7 +27,7 @@ namespace aoc{
 
   //DECLARATIONS
 
-  template<class T, class number_t>
+  template<class T, class number_t, class Identifier>
   class Grid2D;
 
   template<class number_t>
@@ -101,19 +101,25 @@ namespace aoc{
   //DECLARATIONS
 
 
-  template<class T, class number_t = long long int>
+  template<class T, class number_t = long long int, class Identifier = number_t>
   class Grid2D{
 
     public:
 
       typedef T value_t;
       typedef number_t coord_t;
-      typedef std::string identifier_t;
+      typedef Identifier identifier_t;
       typedef std::vector<std::vector<T>> grid_t;
+
+      typedef std::function<identifier_t(const Grid2D<T, number_t, identifier_t>&)> to_id_function_t;
+      typedef std::function<void(Grid2D<T, number_t, identifier_t>&, const identifier_t&)> from_id_function_t;
 
     protected:
 
-      std::function<identifier_t(const Grid2D<T, number_t>&)> create_id_function;
+      bool id_functions_set = false;
+
+      to_id_function_t to_id_function;
+      from_id_function_t from_id_function;
 
     public:
 
@@ -124,7 +130,7 @@ namespace aoc{
       Grid2D(const std::function<T(number_t, number_t)>&, const std::vector<number_t>&);
 
       //copy constructor
-      Grid2D(const Grid2D<T, number_t>&) = default;
+      Grid2D(const Grid2D<T, number_t, identifier_t>&) = default;
 
       //general functions
 
@@ -132,12 +138,12 @@ namespace aoc{
       number_t width(const number_t) const;
       //returns the width of the row of the given number
 
-      static identifier_t standard_id_function(const Grid2D<char, number_t>&);
-      template<class X>
-      static identifier_t standard_id_function(const Grid2D<X, number_t>&);
       //standard id function for char
       //standard id function for numeric content
-      identifier_t id() const;
+      identifier_t to_id() const;
+      void from_id(const identifier_t&);
+
+      std::tuple<to_id_function_t, from_id_function_t> set_id_functions(const to_id_function_t&, const from_id_function_t&);
 
       template<class diff_number_t>
       bool inside(const struct pos_t<diff_number_t>&) const;
@@ -191,10 +197,10 @@ namespace aoc{
       T& operator[](const struct pos_t<diff_number_t>&);
 
       //adding rows
-      Grid2D<T, number_t>& operator<<(const std::vector<T>&);
-      Grid2D<T, number_t>& operator<<(const std::string&) requires std::same_as<T, char>;
+      Grid2D<T, number_t, identifier_t>& operator<<(const std::vector<T>&);
+      Grid2D<T, number_t, identifier_t>& operator<<(const std::string&) requires std::same_as<T, char>;
 
-      Grid2D<T, number_t>& operator=(const Grid2D<T, number_t>&) = default;
+      Grid2D<T, number_t, identifier_t>& operator=(const Grid2D<T, number_t, identifier_t>&) = default;
 
 
   };
@@ -373,6 +379,19 @@ namespace aoc{
       std::unordered_map<T, std::shared_ptr<Node>> nodes;
       //maps the hash to the node
 
+      std::vector<std::tuple<node_ptr_t, node_ptr_t, number_t>> remove_node(const const_node_ptr_t&);
+
+      number_t distance(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
+      bool connected(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
+
+      bool add_directed_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&, number_t);
+      bool add_undirected_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&, number_t);
+      //If any of these two functions return true, a existing connection was overwritten
+      bool remove_directed_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&);
+      bool remove_undirected_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&);
+
+      bool contains_node(const std::shared_ptr<Node>&) const;
+
       template<class X, class diff_number_t>
       friend std::string to_string(const Graph<X, diff_number_t>&);
 
@@ -402,20 +421,10 @@ namespace aoc{
       //iterator is either container<map/unordered map<shared_ptr<const Node>, number_t>>::iterator or container<const T&, number_t>::iterator
 
       std::vector<std::tuple<node_ptr_t, node_ptr_t, number_t>> remove_node(const T&);
-      std::vector<std::tuple<node_ptr_t, node_ptr_t, number_t>> remove_node(const const_node_ptr_t&);
       //returns the list of edges removed in the process
-
-      bool connected(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
       bool connected(const T&, const T&) const;
       //checks if two nodes are connected
-      number_t distance(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
       number_t distance(const T&, const T&) const;
-
-      bool add_directed_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&, number_t);
-      bool add_undirected_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&, number_t);
-      //If any of these two functions return true, a existing connection was overwritten
-      bool remove_directed_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&);
-      bool remove_undirected_edge(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&);
 
       bool add_directed_edge(const T&, const T&, number_t);
       bool add_undirected_edge(const T&, const T&, number_t);
@@ -427,7 +436,6 @@ namespace aoc{
 
       std::shared_ptr<Node> get_node(const T&) const;
 
-      bool contains_node(const std::shared_ptr<Node>&) const;
       bool contains_node(const T&) const;
 
       number_t size() const;
