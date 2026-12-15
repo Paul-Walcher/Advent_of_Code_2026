@@ -23,7 +23,12 @@ const char SHELTER = 'S';
 
 void get_input(std::vector<Grid2D<char>>&);
 
-std::tuple<__int128, struct pos_t<distance_t>> min_way_for_robot(Graph<struct pos_t<distance_t>>&, const std::vector<struct pos_t<distance_t>>&);
+std::tuple<__int128, struct pos_t<distance_t>, struct pos_t<distance_t>>
+                                                                  min_way_for_robot(
+                                                                  Graph<struct pos_t<distance_t>>&,
+                                                                  const std::vector<struct pos_t<distance_t>>&,
+                                                                  const std::vector<struct pos_t<distance_t>>&
+                                                                );
 //returns the minimum way for any one robot. Gives back (min_way, robot_pos)
 
 __int128 move_robots_to_shelter(const Grid2D<char>&);
@@ -61,16 +66,83 @@ void get_input(std::vector<Grid2D<char>>& grids){
 
 }
 
-std::tuple<__int128, struct pos_t<distance_t>> min_way_for_robot(
+std::tuple<__int128, struct pos_t<distance_t>, struct pos_t<distance_t>>
+                                                                  min_way_for_robot(
                                                                   Graph<struct pos_t<distance_t>>& graph,
-                                                                  const std::vector<struct pos_t<distance_t>>& robots
+                                                                  const std::vector<struct pos_t<distance_t>>& robots,
+                                                                  const std::vector<struct pos_t<distance_t>>& shelters
                                                                 ){
 
   __int128 min_way = std::numeric_limits<__int128>::max();
   struct pos_t<distance_t> min_robot {0, 0};
+  struct pos_t<distance_t> min_shelter {0, 0};
+
+  std::function<
+                distance_t(
+                  const Graph<struct pos_t<distance_t>, distance_t>::const_node_ptr_t&,
+                  const Graph<struct pos_t<distance_t>, distance_t>::const_node_ptr_t&)>
+  heuristic = [](
+                  const Graph<struct pos_t<distance_t>, distance_t>::const_node_ptr_t& current_node,
+                  const Graph<struct pos_t<distance_t>, distance_t>::const_node_ptr_t& end_node
+                  ){
+
+                    return aoc::manhattan(current_node->id, end_node->id);
+                  };
+
+  std::vector<struct pos_t<distance_t>> remaining_shelters = shelters;
+
+  for (const struct pos_t<distance_t>& robot : robots){
+
+    std::vector<
+                std::tuple<
+                            typename Graph<struct pos_t<distance_t>, distance_t>::node_ptr_t,
+                            typename Graph<struct pos_t<distance_t>, distance_t>::node_ptr_t,
+                            distance_t
+                          >
+                > removed_edges, temp_removed_edges;
+
+    std::vector<struct pos_t<distance_t>> removed_nodes;
+    //removing all other robot connectionsd
+    for (const struct pos_t<distance_t>& robot_obstacle : robots){
+
+      if (robot_obstacle == robot) continue;
+
+      removed_nodes.push_back(robot_obstacle);
+      temp_removed_edges = graph.remove_node(robot_obstacle);
+
+      removed_edges.insert(removed_edges.end(), temp_removed_edges.begin(), temp_removed_edges.end());
+
+    }
+
+    //doing astar
+    typename Graph<struct pos_t<distance_t>, distance_t>::A_STAR a_star(heuristic);
+
+    for (const struct pos_t<distance_t>& shelter : remaining_shelters){
+        std::tuple<distance_t, std::vector<struct pos_t<distance_t>>> dist_path = a_star(graph.get_node(robot), graph.get_node(shelter));
+
+        distance_t dist = std::get<0>(dist_path);
+
+        if (dist < min_way){
+          min_way = dist;
+          min_robot = robot;
+          min_shelter = shelter;
+        }
+    }
+
+    //adding the robot connections back
+
+    for(const auto& nid : removed_nodes){
+      graph.create_node(nid);
+    }
+
+    for(const auto& edge : removed_edges){
+      graph.add_directed_edge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));
+    }
+
+  }
 
 
-  return std::make_tuple(min_way, min_robot);
+  return std::make_tuple(min_way, min_robot, min_shelter);
 }
 
 __int128 move_robots_to_shelter(const Grid2D<char>& given_grid){
@@ -78,7 +150,7 @@ __int128 move_robots_to_shelter(const Grid2D<char>& given_grid){
   Grid2D<char> grid(given_grid);
   __int128 min_paths_length = 0;
 
-  std::vector<struct pos_t<distance_t>> robot_positions;
+  std::vector<struct pos_t<distance_t>> robot_positions, shelter_positions;
 
   std::vector<struct pos_t<distance_t>> offsets = {
                                                       {-1, 0},
@@ -101,6 +173,7 @@ __int128 move_robots_to_shelter(const Grid2D<char>& given_grid){
         }
 
         if (grid[pos] == ROBOT) robot_positions.push_back(pos);
+        if (grid[pos] == SHELTER) shelter_positions.push_back(pos);
 
     }
   }
@@ -128,7 +201,11 @@ __int128 move_robots_to_shelter(const Grid2D<char>& given_grid){
     }
   }
 
+  Grid2D<char>& g1 = grid;
 
+  auto x = min_way_for_robot(G, robot_positions, shelter_positions);
+
+  std::cout << aoc::to_string(std::get<0>(x)) << ", " << std::get<1>(x) << ", " << std::get<2>(x) << "\n";
 
   return 1;
 }

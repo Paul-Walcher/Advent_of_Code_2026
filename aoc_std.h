@@ -240,7 +240,7 @@ namespace aoc{
       //the amount of new capacity if it runs out
       unsigned int heapsize = 0;
 
-      std::vector<T*> elements;
+      std::vector<T> elements;
       std::function<bool(const T&, const T&)> cmp = [](const T& a, const T& b){return a < b;};
 
       void swap(unsigned int, unsigned int);
@@ -272,8 +272,8 @@ namespace aoc{
                 const std::function<bool(const T&, const T&)>&
               );
 
-      void insert(T& element);
-      T& pop();
+      void insert(const T& element);
+      T pop();
 
       unsigned int capacity() const;
       unsigned int size() const;
@@ -320,8 +320,6 @@ namespace aoc{
         protected:
 
           Graph* parent = nullptr;
-          T id;
-          std::unordered_map<std::shared_ptr<Node>, number_t> edges;
 
           bool add_directed_edge(const std::shared_ptr<Node>&, number_t);
           bool add_undirected_edge(const std::shared_ptr<Node>&, number_t);
@@ -339,6 +337,9 @@ namespace aoc{
           friend std::string to_string(const typename Graph<X, diff_number_t>::Node&);
 
         public:
+
+          T id;
+          std::unordered_map<std::shared_ptr<Node>, number_t> edges;
 
           Node(Graph&);
           Node(Graph&, const T&);
@@ -400,6 +401,10 @@ namespace aoc{
       std::shared_ptr<Node> create_node(const T&, iterator_t, iterator_t);
       //iterator is either container<map/unordered map<shared_ptr<const Node>, number_t>>::iterator or container<const T&, number_t>::iterator
 
+      std::vector<std::tuple<node_ptr_t, node_ptr_t, number_t>> remove_node(const T&);
+      std::vector<std::tuple<node_ptr_t, node_ptr_t, number_t>> remove_node(const const_node_ptr_t&);
+      //returns the list of edges removed in the process
+
       bool connected(const std::shared_ptr<Node>&, const std::shared_ptr<Node>&) const;
       bool connected(const T&, const T&) const;
       //checks if two nodes are connected
@@ -452,17 +457,20 @@ namespace aoc{
           class NodeWrapper{
 
             public:
-              const_node_ptr_t parent = nullptr;
+              node_ptr_t parent = nullptr;
               number_t min_dist_from_startnode = std::numeric_limits<number_t>::max();
-              const_node_ptr_t node;
+              node_ptr_t node = nullptr;
 
-              NodeWrapper(const const_node_ptr_t&);
+              NodeWrapper();
+              NodeWrapper(const node_ptr_t&);
+
+              bool operator<(const NodeWrapper&) const;
 
           };
 
-          A_STAR(const std::function<number_t(const_node_ptr_t, const_node_ptr_t)>&);
+          A_STAR(const std::function<number_t(const const_node_ptr_t&, const const_node_ptr_t&)>&);
 
-          std::tuple<number_t, std::vector<T>> operator()(const const_node_ptr_t&, const const_node_ptr_t&);
+          std::tuple<number_t, std::vector<T>> operator()(const node_ptr_t&, const node_ptr_t&);
 
 
       };

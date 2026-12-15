@@ -192,7 +192,96 @@ namespace aoc{
 
     nodes[id] = ptr;
     return ptr;
-  }//cerate node
+  }//create node
+
+  template<class T, class number_t>
+  std::vector<
+                std::tuple<
+                    typename Graph<T, number_t>::node_ptr_t,
+                    typename Graph<T, number_t>::node_ptr_t,
+                    number_t>
+
+                > Graph<T, number_t>::remove_node(const T& id){
+
+    typename Graph<T, number_t>::node_ptr_t node = nodes[id];
+
+    std::vector<
+                  std::tuple<
+                      typename Graph<T, number_t>::node_ptr_t,
+                      typename Graph<T, number_t>::node_ptr_t,
+                      number_t>
+
+                  > removed_edges;
+
+    for (const auto& edge : node->edges){
+
+      removed_edges.push_back( std::make_tuple(node, edge.first, edge.second) );
+
+    }
+
+    //removing other nodes
+    for (const auto& id_to_node : nodes){
+
+      typename Graph<T, number_t>::node_ptr_t other_node = id_to_node.second;
+
+      if (other_node->edges.contains(node)){
+
+        removed_edges.push_back( std::make_tuple(other_node, node, other_node->edges[node]) );
+        other_node->remove_directed_edge(node);
+
+      }
+
+    }
+
+    nodes.erase(nodes.find(id));
+
+    return removed_edges;
+  }
+
+  template<class T, class number_t>
+  std::vector<
+                std::tuple<
+                    typename Graph<T, number_t>::node_ptr_t,
+                    typename Graph<T, number_t>::node_ptr_t,
+                    number_t>
+
+                > Graph<T, number_t>::remove_node(const const_node_ptr_t& node){
+
+      std::vector<
+                    std::tuple<
+                        typename Graph<T, number_t>::node_ptr_t,
+                        typename Graph<T, number_t>::node_ptr_t,
+                        number_t>
+
+                    > removed_edges;
+
+      for (const auto& edge : node->edges){
+
+        removed_edges.push_back( std::make_tuple(node, edge.first, edge.second) );
+
+      }
+
+      //removing other nodes
+      for (const auto& id_to_node : nodes){
+
+        typename Graph<T, number_t>::node_ptr_t other_node = id_to_node.second;
+
+        if (other_node->edges.contains(node)){
+
+          removed_edges.push_back( std::make_tuple(other_node, node, other_node->edges[node]) );
+          other_node->remove_directed_edge(node);
+
+        }
+
+      }
+
+      nodes.erase(nodes.find(node->id));
+
+      return removed_edges;
+
+
+  }
+
 
   template<class T, class number_t>
   bool Graph<T, number_t>::connected(const typename Graph<T, number_t>::node_ptr_t& n1, const typename Graph<T, number_t>::node_ptr_t& n2) const{
@@ -396,8 +485,150 @@ namespace aoc{
   //=========================
 
   template<class T, class number_t>
-  Graph<T, number_t>::A_STAR::NodeWrapper::NodeWrapper(const typename Graph<T, number_t>::const_node_ptr_t& given_node){
+  Graph<T, number_t>::A_STAR::NodeWrapper::NodeWrapper(){}
+
+  template<class T, class number_t>
+  Graph<T, number_t>::A_STAR::NodeWrapper::NodeWrapper(const typename Graph<T, number_t>::node_ptr_t& given_node){
     node = given_node;
+  }
+
+  template<class T, class number_t>
+  bool Graph<T, number_t>::A_STAR::NodeWrapper::operator<(const typename Graph<T, number_t>::A_STAR::node_wrapper_t& other) const {
+    return (node < other.node);
+  }
+
+  template<class T, class number_t>
+  Graph<T, number_t>::A_STAR::A_STAR(
+                                      const std::function<number_t(
+                                            const typename Graph<T, number_t>::const_node_ptr_t&,
+                                            const typename Graph<T, number_t>::const_node_ptr_t&)>& dist_heuristic
+                                    ){
+
+        heuristic = dist_heuristic;
+  }
+
+  template<class T, class number_t>
+  std::tuple<number_t, std::vector<T>> Graph<T, number_t>::A_STAR::operator()(
+                                      const typename Graph<T, number_t>::node_ptr_t& start_node,
+                                      const typename Graph<T, number_t>::node_ptr_t& end_node
+                                    ){
+
+    number_t min_distance = std::numeric_limits<number_t>::max();
+    std::vector<T> path;
+
+    if (start_node == end_node){
+      min_distance = 0;
+      path.push_back(start_node->id);
+      return std::make_tuple(min_distance, path);
+    }
+
+    std::function<bool(
+                  const typename Graph<T, number_t>::A_STAR::node_wrapper_t&,
+                  const typename Graph<T, number_t>::A_STAR::node_wrapper_t&)
+                  >
+    compare_function =
+
+                  [&](
+                  const typename Graph<T, number_t>::A_STAR::node_wrapper_t& nw1,
+                  const typename Graph<T, number_t>::A_STAR::node_wrapper_t& nw2){
+
+                    number_t f1 = nw1.min_dist_from_startnode + heuristic(nw1.node, end_node);
+                    number_t f2 = nw2.min_dist_from_startnode + heuristic(nw2.node, end_node);
+
+                    return (f1 < f2);
+                  };
+
+    std::map<
+              typename Graph<T, number_t>::node_ptr_t,
+              typename Graph<T, number_t>::A_STAR::node_wrapper_t
+              > visited_nodes;
+
+    MinHeap<typename Graph<T, number_t>::A_STAR::node_wrapper_t> unvisited_nodes(compare_function);
+
+    typename Graph<T, number_t>::A_STAR::node_wrapper_t start_node_wrapped(start_node);
+    start_node_wrapped.min_dist_from_startnode = 0;
+
+    unvisited_nodes.insert(start_node_wrapped);
+
+    typename Graph<T, number_t>::A_STAR::node_wrapper_t current_node;
+
+    while (unvisited_nodes.size() > 0){
+
+      current_node = unvisited_nodes.pop();
+
+
+      if (current_node.node == end_node) break;
+      if (visited_nodes.contains(current_node.node)) continue;
+
+      //adding other tiles
+      std::unordered_map<typename Graph<T, number_t>::node_ptr_t, number_t> edges;
+
+      current_node.node->get_edges(edges);
+      for(const auto& edge : edges){
+
+
+        typename Graph<T, number_t>::node_ptr_t edge_node = edge.first;
+        number_t dist = edge.second;
+
+        if (edge_node == current_node.node) continue;
+
+        if (visited_nodes.contains(edge_node)){
+
+          typename Graph<T, number_t>::A_STAR::node_wrapper_t edge_node_wrapped = visited_nodes[edge_node];
+
+          if ((current_node.min_dist_from_startnode + dist) < edge_node_wrapped.min_dist_from_startnode){
+
+            edge_node_wrapped.parent = current_node.node;
+            edge_node_wrapped.min_dist_from_startnode = current_node.min_dist_from_startnode + dist;
+
+
+            visited_nodes.erase(visited_nodes.find(edge_node));
+            unvisited_nodes.insert(edge_node_wrapped);
+
+          }
+
+        }
+        else{
+
+          typename Graph<T, number_t>::A_STAR::node_wrapper_t edge_node_wrapped(edge_node);
+          edge_node_wrapped.parent = current_node.node;
+          edge_node_wrapped.min_dist_from_startnode = current_node.min_dist_from_startnode + dist;
+
+          unvisited_nodes.insert(edge_node_wrapped);
+
+        }
+
+      }//edges
+
+
+
+      visited_nodes[current_node.node] = current_node;
+
+    }
+
+
+    //checking if end was found
+    if (current_node.node != end_node){
+      min_distance = std::numeric_limits<number_t>::max();
+      path.clear();
+
+      return std::make_tuple(min_distance, path);
+    }
+
+    //reconstructing the path
+
+    min_distance = current_node.min_dist_from_startnode;
+
+    while (static_cast<bool>(current_node.parent)){
+
+      path.push_back(current_node.node->id);
+      current_node = visited_nodes[current_node.parent];
+
+    }
+
+    std::reverse(path.begin(), path.end());
+
+    return std::make_tuple(min_distance, path);
   }
 
 

@@ -28,8 +28,8 @@ namespace aoc{
   template<class T>
   void MinHeap<T>::swap(unsigned int i1, unsigned int i2){
 
-    T* e1 = elements[i1];
-    T* e2 = elements[i2];
+    T e1 = elements[i1];
+    T e2 = elements[i2];
 
     elements[i1] = e2;
     elements[i2] = e1;
@@ -107,18 +107,18 @@ namespace aoc{
 
 
   template<class T>
-  void MinHeap<T>::insert(T& element){
+  void MinHeap<T>::insert(const T& element){
 
     //checking if new space is needed
     if (heapsize >= elements.size()){
       increase_capacity();
     }
 
-    elements[heapsize] = &element;
+    elements[heapsize] = element;
 
     unsigned int cindex = heapsize;
 
-    while (cindex != 0 && cmp(*elements[cindex], *elements[parent(cindex)])){
+    while (cindex != 0 && cmp(elements[cindex], elements[parent(cindex)])){
       swap(parent(cindex), cindex);
       cindex = parent(cindex);
     }
@@ -129,13 +129,13 @@ namespace aoc{
   }
 
   template<class T>
-  T& MinHeap<T>::pop(){
+  T MinHeap<T>::pop(){
 
     if (heapsize == 0U){
       throw std::runtime_error("Pop was called while heap was empty!");
     }
 
-    T* ret = elements[0];
+    T& ret = elements[0];
 
     elements[0] = elements[heapsize - 1U];
 
@@ -150,13 +150,13 @@ namespace aoc{
 
       unsigned int next_cindex = cindex;
 
-      T* celement = elements[cindex];
+      T celement = elements[cindex];
 
       if (lindex < heapsize){
 
-        T* lelement = elements[lindex];
+        T lelement = elements[lindex];
 
-        if (cmp(*lelement, *celement)){
+        if (cmp(lelement, celement)){
 
           next_cindex = lindex;
           celement = lelement;
@@ -167,9 +167,9 @@ namespace aoc{
 
       if (rindex < heapsize){
 
-        T* relement = elements[rindex];
+        T relement = elements[rindex];
 
-        if (cmp(*relement, *celement)){
+        if (cmp(relement, celement)){
 
           next_cindex = rindex;
           celement = relement;
@@ -190,8 +190,7 @@ namespace aoc{
       decrease_capacity();
     }
 
-    elements[heapsize] = nullptr;
-    return (*ret);
+    return (ret);
   }
 
 
@@ -216,7 +215,7 @@ namespace aoc{
     std::stringstream s;
 
     for(int i = 0; i < M.heapsize; i++){
-      s << (*M.elements[i]);
+      s << (M.elements[i]);
       s << ", ";
     }
 
