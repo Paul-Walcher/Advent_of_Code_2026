@@ -402,7 +402,7 @@ namespace aoc{
 
   template<class T, class number_t>
   bool Graph<T, number_t>::contains_node(const typename Graph<T, number_t>::node_ptr_t& node) const {
-    return ((node->parent) == const_cast<Graph*>(this));
+    return contains_node(node->id);
   }
 
   template<class T, class number_t>
