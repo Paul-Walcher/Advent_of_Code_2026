@@ -25,7 +25,7 @@ namespace aoc{
 
     while (begin != end){
 
-      const std::pair<std::shared_ptr<typename Graph<T, number_t>::Node>, number_t>& connection = (*begin);
+      const std::pair<typename Graph<T, number_t>::node_ptr_t, number_t>& connection = (*begin);
 
       edges[connection.first] = connection.second;
 
@@ -35,12 +35,12 @@ namespace aoc{
   }//Node::Node
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::Node::connected(const std::shared_ptr<typename Graph<T, number_t>::Node>& nptr) const{
+  bool Graph<T, number_t>::Node::connected(const typename Graph<T, number_t>::node_ptr_t& nptr) const{
     return edges.contains(nptr);
   }//connected
 
   template<class T, class number_t>
-  number_t Graph<T, number_t>::Node::distance(const std::shared_ptr<typename Graph<T, number_t>::Node>& nptr) const{
+  number_t Graph<T, number_t>::Node::distance(const typename Graph<T, number_t>::node_ptr_t& nptr) const{
 
     if (connected(nptr)) return edges.at(nptr);
     else return std::numeric_limits<number_t>::max();
@@ -70,7 +70,7 @@ namespace aoc{
   }//get edges
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::Node::add_directed_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& nptr, number_t dist){
+  bool Graph<T, number_t>::Node::add_directed_edge(const typename Graph<T, number_t>::node_ptr_t& nptr, number_t dist){
 
     bool edge_overwritten = edges.contains(nptr);
 
@@ -80,7 +80,7 @@ namespace aoc{
   }//add_directed_edge
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::Node::add_undirected_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& nptr, number_t dist){
+  bool Graph<T, number_t>::Node::add_undirected_edge(const typename Graph<T, number_t>::node_ptr_t& nptr, number_t dist){
 
     bool this_overwritten = add_directed_edge(nptr, dist);
     bool other_overwritten = nptr->add_directed_edge(get_shared_ptr(), dist);
@@ -89,7 +89,7 @@ namespace aoc{
   }//add_undirected_edge
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::Node::remove_directed_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& nptr){
+  bool Graph<T, number_t>::Node::remove_directed_edge(const typename Graph<T, number_t>::node_ptr_t& nptr){
 
     if (!connected(nptr)) return false;
 
@@ -99,7 +99,7 @@ namespace aoc{
   }//remove directed edge
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::Node::remove_undirected_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& nptr){
+  bool Graph<T, number_t>::Node::remove_undirected_edge(const typename Graph<T, number_t>::node_ptr_t& nptr){
 
     bool this_successful = remove_directed_edge(nptr);
     bool other_successful = nptr->remove_directed_edge(get_shared_ptr());
@@ -111,7 +111,7 @@ namespace aoc{
 
   //shared ptr
   template<class T, class number_t>
-  std::shared_ptr<typename Graph<T, number_t>::Node> Graph<T, number_t>::Node::get_shared_ptr(){
+  typename Graph<T, number_t>::node_ptr_t Graph<T, number_t>::Node::get_shared_ptr(){
     return this->shared_from_this();
   }
 
@@ -162,8 +162,8 @@ namespace aoc{
   template<class I, node_list_receiver_t<I, T, number_t> iterator_t>
   void Graph<T, number_t>::get_nodes(iterator_t begin, iterator_t end){
 
-    typename std::unordered_map<T, std::shared_ptr<typename Graph<T, number_t>::Node>>::iterator nodes_begin = nodes.begin();
-    typename std::unordered_map<T, std::shared_ptr<typename Graph<T, number_t>::Node>>::iterator nodes_end = nodes.end();
+    typename std::unordered_map<T, typename Graph<T, number_t>::node_ptr_t>::iterator nodes_begin = nodes.begin();
+    typename std::unordered_map<T, typename Graph<T, number_t>::node_ptr_t>::iterator nodes_end = nodes.end();
 
     while (begin != end && nodes_begin != nodes_end){
 
@@ -176,9 +176,9 @@ namespace aoc{
   }//get nodes
 
   template<class T, class number_t>
-  std::shared_ptr<typename Graph<T, number_t>::Node> Graph<T, number_t>::create_node(const T& id){
+  typename Graph<T, number_t>::node_ptr_t Graph<T, number_t>::create_node(const T& id){
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> ptr = std::make_shared<typename Graph<T, number_t>::Node>((*this), id);
+    typename Graph<T, number_t>::node_ptr_t ptr = std::make_shared<typename Graph<T, number_t>::Node>((*this), id);
 
     nodes[id] = ptr;
     return ptr;
@@ -186,16 +186,16 @@ namespace aoc{
 
   template<class T, class number_t>
   template<edge_list_initializer_t<T, number_t> iterator_t>
-  std::shared_ptr<typename Graph<T, number_t>::Node> Graph<T, number_t>::create_node(const T& id, iterator_t begin, iterator_t end){
+  typename Graph<T, number_t>::node_ptr_t Graph<T, number_t>::create_node(const T& id, iterator_t begin, iterator_t end){
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> ptr = std::make_shared<typename Graph<T, number_t>::Node>((*this), id, begin, end);
+    typename Graph<T, number_t>::node_ptr_t ptr = std::make_shared<typename Graph<T, number_t>::Node>((*this), id, begin, end);
 
     nodes[id] = ptr;
     return ptr;
   }//cerate node
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::connected(const std::shared_ptr<typename Graph<T, number_t>::Node>& n1, const std::shared_ptr<typename Graph<T, number_t>::Node>& n2) const{
+  bool Graph<T, number_t>::connected(const typename Graph<T, number_t>::node_ptr_t& n1, const typename Graph<T, number_t>::node_ptr_t& n2) const{
 
     if (!contains_node(n1) || !contains_node(n2)) return false;
 
@@ -206,14 +206,14 @@ namespace aoc{
 
     if (!contains_node(id1) || !contains_node(id2)) return false;
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> n1 = nodes.at(id1);
-    std::shared_ptr<typename Graph<T, number_t>::Node> n2 = nodes.at(id2);
+    typename Graph<T, number_t>::node_ptr_t n1 = nodes.at(id1);
+    typename Graph<T, number_t>::node_ptr_t n2 = nodes.at(id2);
 
     return connected(n1, n2);
   }//connected
 
   template<class T, class number_t>
-  number_t Graph<T, number_t>::distance(const std::shared_ptr<typename Graph<T, number_t>::Node>& n1, const std::shared_ptr<typename Graph<T, number_t>::Node>& n2) const{
+  number_t Graph<T, number_t>::distance(const typename Graph<T, number_t>::node_ptr_t& n1, const typename Graph<T, number_t>::node_ptr_t& n2) const{
 
     //if the connection does not exist max val is returned
     return (n1->distance(n2));
@@ -222,14 +222,14 @@ namespace aoc{
   template<class T, class number_t>
   number_t Graph<T, number_t>::distance(const T& id1, const T& id2) const {
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> n1 = nodes.at(id1);
-    std::shared_ptr<typename Graph<T, number_t>::Node> n2 = nodes.at(id2);
+    typename Graph<T, number_t>::node_ptr_t n1 = nodes.at(id1);
+    typename Graph<T, number_t>::node_ptr_t n2 = nodes.at(id2);
 
     return distance(n1, n2);
   }//distance
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::add_directed_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& n1, const std::shared_ptr<typename Graph<T, number_t>::Node>& n2, number_t dist) {
+  bool Graph<T, number_t>::add_directed_edge(const typename Graph<T, number_t>::node_ptr_t& n1, const typename Graph<T, number_t>::node_ptr_t& n2, number_t dist) {
 
     if (!contains_node(n1) || !contains_node(n2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
@@ -241,14 +241,14 @@ namespace aoc{
 
     if (!contains_node(id1) || !contains_node(id2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> n1 = nodes.at(id1);
-    std::shared_ptr<typename Graph<T, number_t>::Node> n2 = nodes.at(id2);
+    typename Graph<T, number_t>::node_ptr_t n1 = nodes.at(id1);
+    typename Graph<T, number_t>::node_ptr_t n2 = nodes.at(id2);
 
     return (n1->add_directed_edge(n2, dist));
   }
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::add_undirected_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& n1, const std::shared_ptr<typename Graph<T, number_t>::Node>& n2, number_t dist) {
+  bool Graph<T, number_t>::add_undirected_edge(const typename Graph<T, number_t>::node_ptr_t& n1, const typename Graph<T, number_t>::node_ptr_t& n2, number_t dist) {
 
     if (!contains_node(n1) || !contains_node(n2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
@@ -260,14 +260,14 @@ namespace aoc{
 
     if (!contains_node(id1) || !contains_node(id2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> n1 = nodes.at(id1);
-    std::shared_ptr<typename Graph<T, number_t>::Node> n2 = nodes.at(id2);
+    typename Graph<T, number_t>::node_ptr_t n1 = nodes.at(id1);
+    typename Graph<T, number_t>::node_ptr_t n2 = nodes.at(id2);
 
     return (n1->add_undirected_edge(n2, dist));
   }//add edges
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::remove_directed_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& n1, const std::shared_ptr<typename Graph<T, number_t>::Node>& n2) {
+  bool Graph<T, number_t>::remove_directed_edge(const typename Graph<T, number_t>::node_ptr_t& n1, const typename Graph<T, number_t>::node_ptr_t& n2) {
 
     if (!contains_node(n1) || !contains_node(n2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
@@ -279,14 +279,14 @@ namespace aoc{
 
     if (!contains_node(id1) || !contains_node(id2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> n1 = nodes.at(id1);
-    std::shared_ptr<typename Graph<T, number_t>::Node> n2 = nodes.at(id2);
+    typename Graph<T, number_t>::node_ptr_t n1 = nodes.at(id1);
+    typename Graph<T, number_t>::node_ptr_t n2 = nodes.at(id2);
 
     return (n1->remove_directed_edge(n2));
   }
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::remove_undirected_edge(const std::shared_ptr<typename Graph<T, number_t>::Node>& n1, const std::shared_ptr<typename Graph<T, number_t>::Node>& n2) {
+  bool Graph<T, number_t>::remove_undirected_edge(const typename Graph<T, number_t>::node_ptr_t& n1, const typename Graph<T, number_t>::node_ptr_t& n2) {
 
     if (!contains_node(n1) || !contains_node(n2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
@@ -298,21 +298,21 @@ namespace aoc{
 
     if (!contains_node(id1) || !contains_node(id2)) throw std::runtime_error("One or both of the nodes are not inside this graph!");
 
-    std::shared_ptr<typename Graph<T, number_t>::Node> n1 = nodes.at(id1);
-    std::shared_ptr<typename Graph<T, number_t>::Node> n2 = nodes.at(id2);
+    typename Graph<T, number_t>::node_ptr_t n1 = nodes.at(id1);
+    typename Graph<T, number_t>::node_ptr_t n2 = nodes.at(id2);
 
     return (n1->remove_undirected_edge(n2));
   }//remove edges
 
   template<class T, class number_t>
-  std::shared_ptr<typename Graph<T, number_t>::Node> Graph<T, number_t>::get_node(const T& id) const {
+  typename Graph<T, number_t>::node_ptr_t Graph<T, number_t>::get_node(const T& id) const {
 
     if (!contains_node(id)) throw std::runtime_error("Tried to access non-existent node!");
     return (nodes.at(id));
   }
 
   template<class T, class number_t>
-  bool Graph<T, number_t>::contains_node(const std::shared_ptr<typename Graph<T, number_t>::Node>& node) const {
+  bool Graph<T, number_t>::contains_node(const typename Graph<T, number_t>::node_ptr_t& node) const {
     return ((node->parent) == const_cast<Graph*>(this));
   }
 
@@ -349,7 +349,7 @@ namespace aoc{
       matrix.push_back(connections);
 
       const T& id = (begin->first);
-      const std::shared_ptr<typename Graph<T, number_t>::Node>& ptr = (begin->second);
+      const typename Graph<T, number_t>::node_ptr_t& ptr = (begin->second);
 
       id_map[id] = id;
       node_to_idx[ptr] = idx;
@@ -364,9 +364,9 @@ namespace aoc{
     while (begin != end){
 
       const T& id = (begin->first);
-      const std::shared_ptr<typename Graph<T, number_t>::Node>& ptr = (begin->second);
+      const typename Graph<T, number_t>::node_ptr_t& ptr = (begin->second);
 
-      std::unordered_map<std::shared_ptr<typename Graph<T, number_t>::Node>, number_t> edge_map;
+      std::unordered_map<typename Graph<T, number_t>::node_ptr_t, number_t> edge_map;
       ptr->get_edges(edge_map);
 
       number_t current_idx = node_to_idx[ptr];
@@ -375,7 +375,7 @@ namespace aoc{
 
       for (const auto& edge : edge_map){
 
-        const std::shared_ptr<typename Graph<T, number_t>::Node>& target_ptr = (edge.first);
+        const typename Graph<T, number_t>::node_ptr_t& target_ptr = (edge.first);
         const number_t& dist = (edge.second);
 
         number_t target_idx = node_to_idx[target_ptr];

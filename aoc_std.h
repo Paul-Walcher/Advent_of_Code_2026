@@ -43,30 +43,30 @@ namespace aoc{
 
 
   template<class X, class T, class number_t>
-  concept node_input_iterator_t = std::input_iterator<X> && std::same_as<std::iter_value_t<X>, std::shared_ptr<typename Graph<T, number_t>::Node>>;
+  concept node_input_iterator_t = std::input_iterator<X> && std::same_as<std::iter_value_t<X>, typename Graph<T, number_t>::node_ptr_t>;
 
   template<class T, class I, class number_t, class X>
-  concept node_output_iterator_t = std::output_iterator<I, X> && std::same_as<std::iter_value_t<X>, std::shared_ptr<typename Graph<T, number_t>::Node>>;
+  concept node_output_iterator_t = std::output_iterator<I, X> && std::same_as<std::iter_value_t<X>, typename Graph<T, number_t>::node_ptr_t>;
 
   template<class X, class T, class number_t>
   concept value_node_map_t = (
-                                std::same_as<X, std::map<T, std::shared_ptr<typename Graph<T, number_t>::Node>>>
+                                std::same_as<X, std::map<T, typename Graph<T, number_t>::node_ptr_t>>
                                 ||
-                                std::same_as<X, std::unordered_map<T, std::shared_ptr<typename Graph<T, number_t>::Node>>>
+                                std::same_as<X, std::unordered_map<T, typename Graph<T, number_t>::node_ptr_t>>
                               );
 
   template<class X, class T, class number_t>
   concept edge_list_initializer_t = (
                                       std::input_iterator<X>
                                       &&
-                                      std::same_as<std::iter_value_t<X>, std::pair<std::shared_ptr<typename Graph<T, number_t>::Node>, number_t>>
+                                      std::same_as<std::iter_value_t<X>, std::pair<typename Graph<T, number_t>::node_ptr_t, number_t>>
                                       );
 
   template<class X, class I, class T, class number_t>
   concept edge_list_receiver_t = (
                                       std::output_iterator<X, I>
                                       &&
-                                      std::same_as<std::iter_value_t<X>, std::pair<std::shared_ptr<typename Graph<T, number_t>::Node>, number_t>>
+                                      std::same_as<std::iter_value_t<X>, std::pair<typename Graph<T, number_t>::node_ptr_t, number_t>>
                                       );
 
   template<class X, class T, class number_t>
