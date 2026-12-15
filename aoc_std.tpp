@@ -428,4 +428,43 @@ namespace aoc{
     return __int128_to_string(value);
   }
 
+  size_t combine_hash(const size_t& h1, const size_t& h2){
+
+    size_t seed = h1;
+    seed ^= h2 + 0x9e3779b9 + (seed<<6) + (seed>>2);
+    return seed;
+  }
+
+}
+
+
+template<>
+template<class number_t>
+struct std::hash<struct aoc::pos_t<number_t>>{
+
+  size_t operator()(const struct aoc::pos_t<number_t>& pos) const {
+
+    size_t x_seed, y_seed;
+
+    x_seed = std::hash<number_t>()(pos.x);
+    y_seed = std::hash<number_t>()(pos.y);
+
+    return aoc::combine_hash(x_seed, y_seed);
+  }
+
+};
+
+template<class number_t>
+std::ostream& operator<<(std::ostream& cout, const struct aoc::pos_t<number_t>& pos){
+
+  cout << aoc::to_string(pos);
+
+  return cout;
+}
+
+template<class T, class number_t>
+std::ostream& operator<<(std::ostream& cout, const aoc::Grid2D<T, number_t>& grid){
+
+  cout << aoc::to_string(grid);
+  return cout;
 }

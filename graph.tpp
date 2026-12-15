@@ -391,6 +391,16 @@ namespace aoc{
   }
 
 
+  //A STAR
+  //=========================
+  //=========================
+
+  template<class T, class number_t>
+  Graph<T, number_t>::A_STAR::NodeWrapper::NodeWrapper(const typename Graph<T, number_t>::const_node_ptr_t& given_node){
+    node = given_node;
+  }
+
+
   template<class T, class number_t>
   std::string to_string(const typename Graph<T, number_t>::Node& node){
 
@@ -423,4 +433,18 @@ namespace aoc{
     return gstream.str();
   }
 
+}
+
+template<class T, class number_t>
+std::ostream& operator<<(std::ostream& cout, const aoc::Graph<T, number_t>& graph){
+
+  cout << aoc::to_string(graph);
+  return cout;
+}
+
+template<class T, class number_t>
+std::ostream& operator<<(std::ostream& cout, const typename aoc::Grid2D<T, number_t>::node_t& node){
+
+  cout << aoc::to_string(node);
+  return cout;
 }

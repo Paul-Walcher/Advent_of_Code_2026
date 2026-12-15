@@ -223,3 +223,11 @@ namespace aoc{
     return s.str();
   }
 }
+
+
+template<class T>
+std::ostream& operator<<(std::ostream& cout, const aoc::MinHeap<T>& heap){
+
+  cout << aoc::to_string(heap);
+  return cout;
+}

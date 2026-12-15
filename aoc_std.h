@@ -296,6 +296,10 @@ namespace aoc{
   template<class T, class number_t = long long int>
   class Graph{
 
+    public:
+
+      class A_STAR;
+
     protected:
 
       class Node;
@@ -327,6 +331,9 @@ namespace aoc{
           //returns true if a connection existed and the connection was removed
 
           friend class Graph;
+
+          template<class X, class diff_number_t>
+          friend class Graph<X, diff_number_t>::A_STAR;
 
           template<class X, class diff_number_t>
           friend std::string to_string(const typename Graph<X, diff_number_t>::Node&);
@@ -425,6 +432,40 @@ namespace aoc{
       //returns the connection matrix, and a mapping mapping ids to indices
 
       Graph& operator=(const Graph&) = default;
+
+      //graph algorithms
+
+      class A_STAR{
+
+        public:
+
+          class NodeWrapper;
+
+          using node_wrapper_t = NodeWrapper;
+
+        protected:
+
+          std::function<number_t(const const_node_ptr_t&, const const_node_ptr_t&)> heuristic;
+
+        public:
+
+          class NodeWrapper{
+
+            public:
+              const_node_ptr_t parent = nullptr;
+              number_t min_dist_from_startnode = std::numeric_limits<number_t>::max();
+              const_node_ptr_t node;
+
+              NodeWrapper(const const_node_ptr_t&);
+
+          };
+
+          A_STAR(const std::function<number_t(const_node_ptr_t, const_node_ptr_t)>&);
+
+          std::tuple<number_t, std::vector<T>> operator()(const const_node_ptr_t&, const const_node_ptr_t&);
+
+
+      };
   };
 
 
@@ -459,7 +500,29 @@ namespace aoc{
   template<class T, class number_t>
   std::string to_string(const typename Graph<T, number_t>::Node&);
 
+  size_t combine_hash(const size_t&, const size_t&);
+
 }
+
+
+template<>
+template<class number_t>
+struct std::hash<struct aoc::pos_t<number_t>>;
+
+template<class T, class number_t>
+std::ostream& operator<<(std::ostream&, const aoc::Grid2D<T, number_t>&);
+
+template<class number_t>
+std::ostream& operator<<(std::ostream&, const struct aoc::pos_t<number_t>&);
+
+template<class T>
+std::ostream& operator<<(std::ostream&, const aoc::MinHeap<T>&);
+
+template<class T, class number_t>
+std::ostream& operator<<(std::ostream&, const aoc::Graph<T, number_t>&);
+
+template<class T, class number_t>
+std::ostream& operator<<(std::ostream&, const typename aoc::Grid2D<T, number_t>::node_t&);
 
 #include "aoc_std.tpp"
 #include "min_heap.tpp"
