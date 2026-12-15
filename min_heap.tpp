@@ -209,11 +209,9 @@ namespace aoc{
     return (heapsize == 0);
   }
 
-}
 
-namespace std{
   template<class T>
-  std::string to_string(const aoc::MinHeap<T>& M){
+  std::string to_string(const MinHeap<T>& M){
 
     std::stringstream s;
 

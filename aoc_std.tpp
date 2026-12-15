@@ -388,13 +388,9 @@ namespace aoc{
     return (std::abs(p1.x - p2.x) + std::abs(p1.y - p2.y));
   }
 
-}
-
-
-namespace std{
 
   template<class number_t>
-  std::string to_string(const aoc::Grid2D<char, number_t>& g2d){
+  std::string to_string(const Grid2D<char, number_t>& g2d){
 
     std::string grid_string;
 
@@ -408,7 +404,7 @@ namespace std{
   }
 
   template<class any_number_t, class number_t>
-  std::string to_string(const aoc::Grid2D<any_number_t, number_t>& g2d){
+  std::string to_string(const Grid2D<any_number_t, number_t>& g2d){
 
     std::string grid_string;
 
@@ -422,14 +418,14 @@ namespace std{
   }
 
   template<class number_t>
-  std::string to_string(const struct aoc::pos_t<number_t>& pos){
+  std::string to_string(const struct pos_t<number_t>& pos){
 
     std::string back = "(x: " + std::to_string(pos.x) + ", y: " + std::to_string(pos.y) + ")";
     return back;
   }
 
   std::string to_string(__int128 value){
-    return aoc::__int128_to_string(value);
+    return __int128_to_string(value);
   }
 
 }
