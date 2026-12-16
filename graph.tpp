@@ -195,27 +195,15 @@ namespace aoc{
   }//create node
 
   template<class T, class number_t>
-  std::vector<
-                std::tuple<
-                    typename Graph<T, number_t>::node_ptr_t,
-                    typename Graph<T, number_t>::node_ptr_t,
-                    number_t>
-
-                > Graph<T, number_t>::remove_node(const T& id){
+  std::vector<typename Graph<T, number_t>::edge_t> Graph<T, number_t>::remove_node(const T& id){
 
     typename Graph<T, number_t>::node_ptr_t node = nodes[id];
 
-    std::vector<
-                  std::tuple<
-                      typename Graph<T, number_t>::node_ptr_t,
-                      typename Graph<T, number_t>::node_ptr_t,
-                      number_t>
-
-                  > removed_edges;
+    std::vector<typename Graph<T, number_t>::edge_t> removed_edges;
 
     for (const auto& edge : node->edges){
 
-      removed_edges.push_back( std::make_tuple(node, edge.first, edge.second) );
+      removed_edges.push_back( std::make_tuple(node->id, edge.first->id, edge.second) );
 
     }
 
@@ -226,7 +214,7 @@ namespace aoc{
 
       if (other_node->edges.contains(node)){
 
-        removed_edges.push_back( std::make_tuple(other_node, node, other_node->edges[node]) );
+        removed_edges.push_back( std::make_tuple(other_node->id, node->id, other_node->edges[node]) );
         other_node->remove_directed_edge(node);
 
       }
@@ -396,7 +384,15 @@ namespace aoc{
   template<class T, class number_t>
   typename Graph<T, number_t>::node_ptr_t Graph<T, number_t>::get_node(const T& id) const {
 
-    if (!contains_node(id)) throw std::runtime_error("Tried to access non-existent node!");
+    if (!contains_node(id)){
+
+      std::stringstream sstream;
+
+      sstream << "Tried to access non-existing node: " << id;
+
+      throw std::runtime_error(sstream.str());
+
+    }
     return (nodes.at(id));
   }
 
@@ -413,6 +409,12 @@ namespace aoc{
   template<class T, class number_t>
   number_t Graph<T, number_t>::size() const {
     return nodes.size();
+  }
+
+  template<class T, class number_t>
+  void Graph<T, number_t>::clear() {
+
+      nodes.clear();
   }
 
   template<class T, class number_t>

@@ -207,6 +207,46 @@ namespace aoc{
     return (height() == 0);
   }
 
+  template<class T, class number_t, class Identifier>
+  number_t Grid2D<T, number_t, Identifier>::replace(const T& replaced_element, const T& new_element, number_t max_replacements){
+
+    number_t n_replaced = 0;
+
+    for (number_t y = 0; y < height(); y++){
+      for(number_t x = 0; x < width(y); x++){
+
+        if (n_replaced >= max_replacements) return n_replaced;
+
+        if (grid[y][x] == replaced_element){
+          grid[y][x] = new_element;
+          n_replaced++;
+        }
+
+      }
+    }
+
+    return n_replaced;
+  }
+
+  template<class T, class number_t, class Identifier>
+  number_t Grid2D<T, number_t, Identifier>::replace_all(const T& replaced_element, const T& new_element){
+
+    number_t n_replaced = 0;
+
+    for (number_t y = 0; y < height(); y++){
+      for(number_t x = 0; x < width(y); x++){
+
+        if (grid[y][x] == replaced_element){
+          grid[y][x] = new_element;
+          n_replaced++;
+        }
+
+      }
+    }
+
+    return n_replaced;
+  }
+
   //access functions
 
   template<class T, class number_t, class Identifier>
@@ -265,6 +305,75 @@ namespace aoc{
 
     grid.push_back(V);
     return (*this);
+  }
+
+  //CharGrid2D
+  //============
+  //============
+
+  template<class number_t>
+  std::string CharGrid2D<number_t>::default_to_id(const Grid2D<char, number_t, std::string>& cgrid){
+
+    std::string id;
+
+    for(int y = 0; y < cgrid.height(); y++){
+      for(int x = 0; x < cgrid.width(y); x++){
+        id += cgrid[y][x];
+      }
+      id += '\n';
+    }
+
+    return id;
+  }
+
+  template<class number_t>
+  void CharGrid2D<number_t>::default_from_id(Grid2D<char, number_t, std::string>& cgrid, const std::string& id){
+
+    cgrid.clear();
+
+    size_t spos = 0;
+
+    while (true){
+
+      size_t prev_spos = spos;
+      spos = id.find('\n', spos);
+
+      if (spos == std::string::npos) break;
+
+      std::vector<char> row;
+      for(; prev_spos < spos; prev_spos++){
+        row.push_back(id[prev_spos]);
+      }
+
+      cgrid << row;
+      spos++;
+    }
+
+  }
+
+  template<class number_t>
+  CharGrid2D<number_t>::CharGrid2D() : Grid2D<char, number_t, std::string>() {
+    this->set_id_functions( CharGrid2D<number_t>::default_to_id, CharGrid2D<number_t>::default_from_id );
+  }
+  template<class number_t>
+  CharGrid2D<number_t>::CharGrid2D(const typename Grid2D<char, number_t, std::string>::grid_t& grid) : Grid2D<char, number_t, std::string>(grid) {
+    this->set_id_functions( CharGrid2D<number_t>::default_to_id, CharGrid2D<number_t>::default_from_id );
+  }
+  template<class number_t>
+  CharGrid2D<number_t>::CharGrid2D(
+                                    const std::function<char(number_t, number_t)>& init_func, const std::vector<number_t>& row_sizes
+                                  ) : Grid2D<char, number_t, std::string>(init_func, row_sizes)
+                                  {
+    this->set_id_functions( CharGrid2D<number_t>::default_to_id, CharGrid2D<number_t>::default_from_id );
+  }
+
+  template<class number_t>
+  std::tuple<
+            typename Grid2D<char, number_t, std::string>::to_id_function_t,
+            typename Grid2D<char, number_t, std::string>::from_id_function_t
+            >
+  CharGrid2D<number_t>::set_id_functions_to_default(){
+    return this->set_id_functions( CharGrid2D<number_t>::default_to_id, CharGrid2D<number_t>::default_from_id );
   }
 
   //struct pos_t
@@ -388,8 +497,8 @@ namespace aoc{
   }
 
 
-  template<class number_t>
-  std::string to_string(const Grid2D<char, number_t>& g2d){
+  template<class number_t, class Identifier>
+  std::string to_string(const Grid2D<char, number_t, Identifier>& g2d){
 
     std::string grid_string;
 
@@ -402,8 +511,8 @@ namespace aoc{
     return grid_string;
   }
 
-  template<class any_number_t, class number_t>
-  std::string to_string(const Grid2D<any_number_t, number_t>& g2d){
+  template<class any_number_t, class number_t, class Identifier>
+  std::string to_string(const Grid2D<any_number_t, number_t, Identifier>& g2d){
 
     std::string grid_string;
 
@@ -461,9 +570,17 @@ std::ostream& operator<<(std::ostream& cout, const struct aoc::pos_t<number_t>& 
   return cout;
 }
 
-template<class T, class number_t>
-std::ostream& operator<<(std::ostream& cout, const aoc::Grid2D<T, number_t>& grid){
+template<class T, class number_t, class Identifier>
+std::ostream& operator<<(std::ostream& cout, const aoc::Grid2D<T, number_t, Identifier>& grid){
 
   cout << aoc::to_string(grid);
+  return cout;
+}
+
+template<class number_t>
+std::ostream& operator<<(std::ostream& cout, const aoc::CharGrid2D<number_t>& cgrid){
+
+  cout << static_cast<const aoc::Grid2D<char, number_t, std::string>&>(cgrid);
+
   return cout;
 }

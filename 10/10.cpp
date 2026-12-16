@@ -7,14 +7,12 @@
 #include "../aoc_std.h"
 
 using aoc::Grid2D;
+using aoc::CharGrid2D;
 using aoc::pos_t;
 using aoc::MinHeap;
 using aoc::Graph;
 
 using distance_t = long long int;
-
-template<class T>
-using node_t = typename Graph<T, distance_t>::node_t;
 
 const char BARRIER = '#';
 const char TILE = '.';

@@ -140,10 +140,10 @@ namespace aoc{
 
       //standard id function for char
       //standard id function for numeric content
-      identifier_t to_id() const;
-      void from_id(const identifier_t&);
+      virtual identifier_t to_id() const;
+      virtual void from_id(const identifier_t&);
 
-      std::tuple<to_id_function_t, from_id_function_t> set_id_functions(const to_id_function_t&, const from_id_function_t&);
+      virtual std::tuple<to_id_function_t, from_id_function_t> set_id_functions(const to_id_function_t&, const from_id_function_t&);
 
       template<class diff_number_t>
       bool inside(const struct pos_t<diff_number_t>&) const;
@@ -175,6 +175,10 @@ namespace aoc{
       bool empty() const;
       //returns if the grid is empty
 
+      //replacing
+      number_t replace(const T&, const T&, number_t);
+      number_t replace_all(const T&, const T&);
+      //returns the number of replaced elements
 
       //access operators
 
@@ -202,6 +206,29 @@ namespace aoc{
 
       Grid2D<T, number_t, identifier_t>& operator=(const Grid2D<T, number_t, identifier_t>&) = default;
 
+
+  };
+
+  //Grid derivations
+  template<class number_t>
+  class CharGrid2D : public Grid2D<char, number_t, std::string> {
+
+    protected:
+
+      static std::string default_to_id(const Grid2D<char, number_t, std::string>&);
+      static void default_from_id(Grid2D<char, number_t, std::string>&, const std::string&);
+
+    public:
+
+      CharGrid2D();
+      CharGrid2D(const typename Grid2D<char, number_t, std::string>::grid_t&);
+      CharGrid2D(const std::function<char(number_t, number_t)>&, const std::vector<number_t>&);
+
+      std::tuple<
+                typename Grid2D<char, number_t, std::string>::to_id_function_t,
+                typename Grid2D<char, number_t, std::string>::from_id_function_t
+                >
+      set_id_functions_to_default();
 
   };
 
@@ -236,6 +263,8 @@ namespace aoc{
     struct pos_t<number_t>& operator+=(const struct pos_t<number_t>&);
 
   };
+
+
 
   template<class T> //T requires a default constructor
   class MinHeap{
@@ -318,6 +347,8 @@ namespace aoc{
       using node_t = Node;
       using node_ptr_t = std::shared_ptr<Node>;
       using const_node_ptr_t = std::shared_ptr<const Node>;
+
+      typedef std::tuple<T, T, number_t> edge_t;
 
     protected:
 
@@ -420,7 +451,7 @@ namespace aoc{
       std::shared_ptr<Node> create_node(const T&, iterator_t, iterator_t);
       //iterator is either container<map/unordered map<shared_ptr<const Node>, number_t>>::iterator or container<const T&, number_t>::iterator
 
-      std::vector<std::tuple<node_ptr_t, node_ptr_t, number_t>> remove_node(const T&);
+      std::vector<edge_t> remove_node(const T&);
       //returns the list of edges removed in the process
       bool connected(const T&, const T&) const;
       //checks if two nodes are connected
@@ -439,6 +470,8 @@ namespace aoc{
       bool contains_node(const T&) const;
 
       number_t size() const;
+
+      void clear(); //empties the graph
 
       template<any_map_t<T, number_t> map_t>
       void get_connection_matrix(std::vector<std::vector<number_t>>&, map_t&) const;
@@ -495,11 +528,11 @@ namespace aoc{
   number_t manhattan(const struct pos_t<number_t>&, const struct pos_t<number_t>&);
 
 
-  template<class number_t>
-  std::string to_string(const Grid2D<char, number_t>&);
+  template<class number_t, class Identifier>
+  std::string to_string(const Grid2D<char, number_t, Identifier>&);
 
-  template<class any_number_t, class number_t>
-  std::string to_string(const Grid2D<any_number_t, number_t>&);
+  template<class any_number_t, class number_t ,class Identifier>
+  std::string to_string(const Grid2D<any_number_t, number_t, Identifier>&);
 
 
   template<class number_t>
@@ -525,8 +558,11 @@ template<>
 template<class number_t>
 struct std::hash<struct aoc::pos_t<number_t>>;
 
-template<class T, class number_t>
-std::ostream& operator<<(std::ostream&, const aoc::Grid2D<T, number_t>&);
+template<class T, class number_t, class Identifier>
+std::ostream& operator<<(std::ostream&, const aoc::Grid2D<T, number_t, Identifier>&);
+
+template<class number_t>
+std::ostream& operator<<(std::ostream&, const aoc::CharGrid2D<number_t>&);
 
 template<class number_t>
 std::ostream& operator<<(std::ostream&, const struct aoc::pos_t<number_t>&);
@@ -537,8 +573,6 @@ std::ostream& operator<<(std::ostream&, const aoc::MinHeap<T>&);
 template<class T, class number_t>
 std::ostream& operator<<(std::ostream&, const aoc::Graph<T, number_t>&);
 
-template<class T, class number_t>
-std::ostream& operator<<(std::ostream&, const typename aoc::Grid2D<T, number_t>::node_t&);
 
 #include "aoc_std.tpp"
 #include "min_heap.tpp"
