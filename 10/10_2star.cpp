@@ -31,11 +31,23 @@ enum direction_t{
   LEFT,
   RIGHT,
   UP,
-  DOWN
+  DOWN,
+  NONE
 
 };
 
+const std::unordered_map<enum direction_t, enum direction_t> opposite_directions =
+        {
+          {direction_t::LEFT, direction_t::RIGHT},
+          {direction_t::RIGHT, direction_t::LEFT},
+          {direction_t::UP, direction_t::DOWN},
+          {direction_t::DOWN, direction_t::UP},
+          {direction_t::NONE, direction_t::NONE}
+        };
+
 struct path_wrapper_t{
+
+  static const distance_t distance_shortened_weight = 1;
 
   std::string grid_id;
   CGraph* graph = nullptr;
@@ -46,8 +58,25 @@ struct path_wrapper_t{
   distance_t n_instructions = 0;
   distance_t heuristic_value = 0;
 
+  distance_t prev_summed_distances = 0;
+  distance_t summed_distances = 0;
+
+  distance_t distance_shortened() const {
+    return (summed_distances - prev_summed_distances);
+  }
+
+  distance_t distance_shortened_weighted() const {
+    return (distance_shortened() * path_wrapper_t::distance_shortened_weight);
+  }
+
   bool operator<(const struct path_wrapper_t& other) const {
-    return ((n_instructions+ heuristic_value) < (other.n_instructions + other.heuristic_value));
+    //if (distance_shortened() != other.distance_shortened())
+    //  return ((n_instructions + distance_shortened()) < (other.n_instructions + other.distance_shortened()));
+    return (
+              (n_instructions + heuristic_value)
+              <
+              (other.n_instructions + other.heuristic_value)
+            );
   }
 
 };
@@ -80,13 +109,13 @@ void create_graph(CGraph&, std::vector<coord_t>&, std::vector<coord_t>&, const C
 
 __int128 get_min_signals(CGraph&, CGrid&, std::vector<coord_t>&, std::vector<coord_t>&);
 
-distance_t distance_heuristic(CGraph&, const std::vector<coord_t>&, const std::vector<coord_t>&);
+std::tuple<distance_t, distance_t> distance_heuristic(CGraph&, const std::vector<coord_t>&, const std::vector<coord_t>&);
 void get_next_nodes(const struct path_wrapper_t&, PathMinHeap&);
 
 void remove_other_robot_connections(const coord_t&, const std::vector<coord_t>&, CGraph*, std::vector<edge_t>&);
 void add_other_robot_connections_back(CGraph*, std::vector<edge_t>&, const coord_t&, const std::vector<coord_t>&);
 
-std::string get_id(CGrid&, const std::vector<coord_t>&);
+std::string get_id(const std::vector<coord_t>&);
 
 bool all_robots_in_different_shelters(const std::vector<coord_t>&, const std::vector<coord_t>&);
 
@@ -199,20 +228,16 @@ void get_input(std::vector<CGrid>& grids){
 
 }
 
-std::string get_id(CGrid& grid, const std::vector<coord_t>& robots){
+std::string get_id(const std::vector<coord_t>& robots){
 
-  std::unordered_map<coord_t, char> prev;
+  std::string ids;
 
-  for (const coord_t& c : robots){
+  std::vector<coord_t> rcp = robots;
+  std::sort(rcp.begin(), rcp.end());
 
-    prev[c] = grid[c];
-    grid[c] = ROBOT;
-
+  for (const coord_t& c : rcp){
+    ids += aoc::to_string(c);
   }
-
-  std::string ids = grid.to_id();
-
-  for(const coord_t& c : robots) grid[c] = prev[c];
 
   return ids;
 }
@@ -241,28 +266,50 @@ void get_next_nodes(const struct path_wrapper_t& path_wrapper, PathMinHeap& phea
     const coord_t& offset = dir_and_offset.second;
 
     std::vector<coord_t> new_robot_positions;
+    std::unordered_set<coord_t> stationed_robots;
+    bool robots_overlapped = false;
 
     for (const coord_t& robot : path_wrapper.robot_positions){
 
       coord_t new_coord = robot + offset;
 
       if (!path_wrapper.grid->inside(new_coord) || (*path_wrapper.grid)[new_coord] == BARRIER){
+        if (stationed_robots.contains(robot)){
+          robots_overlapped = true;
+          break;
+        }
         new_robot_positions.push_back(robot);
+        stationed_robots.insert(robot);
       }
       else {
+        if (stationed_robots.contains(new_coord)){
+          robots_overlapped = true;
+          break;
+        }
         new_robot_positions.push_back(new_coord);
+        stationed_robots.insert(new_coord);
       }
 
     }//end of creating new robot positions
 
+    if (robots_overlapped) continue;
+
+    std::tuple<distance_t, distance_t> H = distance_heuristic((*path_wrapper.graph), new_robot_positions, path_wrapper.shelter_positions);
+
+    distance_t max_dist = std::get<0>(H);
+    distance_t dist_sum = std::get<1>(H);
+
     struct path_wrapper_t new_node {
-                                      get_id((*path_wrapper.grid), new_robot_positions),
+                                      get_id(new_robot_positions),
                                       path_wrapper.graph,
                                       path_wrapper.grid,
                                       new_robot_positions,
                                       path_wrapper.shelter_positions,
                                       path_wrapper.n_instructions + 1,
-                                      distance_heuristic((*path_wrapper.graph), new_robot_positions, path_wrapper.shelter_positions)
+                                      max_dist,
+                                      path_wrapper.summed_distances,
+                                      dist_sum
+
                                     };
 
     pheap.insert(new_node);
@@ -275,14 +322,22 @@ __int128 get_min_signals(CGraph& graph, CGrid& grid, std::vector<coord_t>& robot
 
   __int128 minpath = std::numeric_limits<__int128>::max();
 
+  std::tuple<distance_t, distance_t> H = distance_heuristic(graph, robot_positions, shelter_positions);
+
+  distance_t max_dist = std::get<0>(H);
+  distance_t dist_sum = std::get<1>(H);
+
   struct path_wrapper_t start_node {
-                                        get_id(grid, robot_positions),
+                                        get_id(robot_positions),
                                         &graph,
                                         &grid,
                                         robot_positions,
                                         shelter_positions,
                                         0,
-                                        distance_heuristic(graph, robot_positions, shelter_positions)
+                                        max_dist,
+
+                                        std::numeric_limits<distance_t>::max(),
+                                        dist_sum
                                         };
 
   std::unordered_map<std::string, struct path_wrapper_t> visited_nodes;
@@ -352,12 +407,13 @@ void add_other_robot_connections_back(CGraph* graph, std::vector<edge_t>& remove
 
 }
 
-distance_t distance_heuristic(CGraph& graph, const std::vector<coord_t>& given_robot_positions, const std::vector<coord_t>& shelter_positions){
+std::tuple<distance_t, distance_t> distance_heuristic(CGraph& graph, const std::vector<coord_t>& given_robot_positions, const std::vector<coord_t>& shelter_positions){
 
   std::vector<coord_t> robot_positions = given_robot_positions;
   std::vector<coord_t> remaining_shelters;
 
   distance_t max_dist = 0;
+  distance_t dist_sum = 0;
 
   for(int i = 0; i < shelter_positions.size(); i++){
 
@@ -405,11 +461,14 @@ distance_t distance_heuristic(CGraph& graph, const std::vector<coord_t>& given_r
       max_dist = min_dist;
     }
 
+    dist_sum += min_dist;
+
+
     add_other_robot_connections_back(&graph, removed_edges, robot, robot_positions);
 
   }
 
-  return max_dist;
+  return std::make_tuple(max_dist, dist_sum);
 }
 
 __int128 solve(){
