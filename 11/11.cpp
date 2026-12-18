@@ -51,7 +51,7 @@ const std::string GT = ">";
 const std::string PLUS = "+";
 const std::string MINUS = "-";
 
-const __int128 ACC_START_VALUE = 2026;
+const __int128 ACC_START_VALUE = 6106578;
 
 enum side_t {LEFT, RIGHT};
 
@@ -65,20 +65,20 @@ public:
 
 
 template<class A1>
-class UnaryCondition : public Condition {
+class UnaryCondition : public Condition<A1> {
 
   public:
 
-    bool operator()(const A1&);
+    virtual bool operator()(const A1&) const = 0;
 
 };
 
 template<class A1, class A2>
-class BinaryCondition : public Condition {
+class BinaryCondition : public Condition<A1, A2> {
 
   public:
 
-    bool operator()(const A1&, const A2&);
+    virtual bool operator()(const A1&, const A2&) const = 0;
 
 };
 
@@ -103,37 +103,37 @@ class Instruction{
 
   protected:
 
-    std::shared_ptr<Condition> condition = nullptr;
+    std::shared_ptr<Condition<const Args&...>> condition = nullptr;
 
   public:
 
     Instruction();
-    Instruction(const std::shared_ptr<Condition>&);
+    Instruction(const std::shared_ptr<Condition<const Args&...>>&);
 
-    virtual bool operator()(const Args&... args) const = 0;
+    virtual R operator()(const Args&... args) const = 0;
 
 };
 
 template<class R, class A1>
-class UnaryInstruction : public Instruction<R> {
+class UnaryInstruction : public Instruction<R, A1> {
 
   public:
 
     UnaryInstruction();
-    UnaryInstruction(const std::shared_ptr<Condition>&);
+    UnaryInstruction(const std::shared_ptr<UnaryCondition<A1>>&);
 
-    R operator()(const A1&);
+    virtual R operator()(const A1&) const = 0;
 };
 
 template<class R, class A1, class A2>
-class BinaryInstruction : public Instruction<R> {
+class BinaryInstruction : public Instruction<R, A1, A2> {
 
   public:
 
     BinaryInstruction();
-    BinaryInstruction(const std::shared_ptr<Condition>&);
+    BinaryInstruction(const std::shared_ptr<BinaryCondition<A1, A2>>&);
 
-    R operator()(const A1&, const A2&);
+    virtual R operator()(const A1&, const A2&) const = 0;
 
 };
 
@@ -144,7 +144,7 @@ class AddInstruction : public BinaryInstruction<T, T, T> {
 
 
     AddInstruction();
-    AddInstruction(const std::shared_ptr<Condition>&);
+    AddInstruction(const std::shared_ptr<BinaryCondition<T, T>>&);
 
     T operator()(const T&, const T&) const;
 };
@@ -156,7 +156,7 @@ class SubtractInstruction : public BinaryInstruction<T, T, T> {
 
 
     SubtractInstruction();
-    SubtractInstruction(const std::shared_ptr<Condition>&);
+    SubtractInstruction(const std::shared_ptr<BinaryCondition<T, T>>&);
 
     T operator()(const T&, const T&) const;
 };
@@ -167,22 +167,22 @@ class AccumulatorCondition : BinaryCondition<T, T>{
   protected:
 
     enum side_t acc_pos;
-    std::shared_ptr<Condition> condition = nullptr;
+    std::shared_ptr<BinaryCondition<T, T>> condition = nullptr;
 
   public:
 
-    AccumulatorCondition(const enum side_t&, const std::shared_ptr<Condition>&);
+    AccumulatorCondition(const enum side_t&, const std::shared_ptr<BinaryCondition<T, T>>&);
 
-    bool operator()(const T&, const T&);
+    bool operator()(const T&, const T&) const;
 };
 
 template<class T>
-class AccumulatorInstruction : Instruction<T>{
+class AccumulatorInstruction : UnaryInstruction<T, T>{
 
   protected:
 
     std::shared_ptr<AccumulatorCondition<T>> condition = nullptr;
-    std::shared_ptr<Instruction<T>> instruction = nullptr;
+    std::shared_ptr<BinaryInstruction<T, T, T>> instruction = nullptr;
 
     enum side_t acc_pos;
     T second_arg;
@@ -190,9 +190,9 @@ class AccumulatorInstruction : Instruction<T>{
 
   public:
 
-    AccumulatorInstruction(const enum side_t&, const T&, const T&, const std::shared_ptr<Instruction<T>>&, const std::shared_ptr<AccumulatorCondition<T>>&);
+    AccumulatorInstruction(const enum side_t&, const T&, const T&, const std::shared_ptr<BinaryInstruction<T, T, T>>&, const std::shared_ptr<AccumulatorCondition<T>>&);
 
-    T operator()(const T&);
+    T operator()(const T&) const;
 };
 
 void get_instructions(std::vector<std::shared_ptr<AccumulatorInstruction<__int128>>>&);
@@ -257,7 +257,7 @@ void get_instructions(std::vector<std::shared_ptr<AccumulatorInstruction<__int12
       gt_lt = cmatch[4];
       num = cmatch[5];
 
-      std::shared_ptr<Condition> sub_condition = nullptr;
+      std::shared_ptr<BinaryCondition<__int128, __int128>> sub_condition = nullptr;
 
       if (gt_lt == LT){
         sub_condition = std::make_shared<LessThanCondition<__int128>>();
@@ -274,7 +274,7 @@ void get_instructions(std::vector<std::shared_ptr<AccumulatorInstruction<__int12
                                                           sub_condition
                                                       );
 
-      std::shared_ptr<Instruction<__int128>> sub_instruction = nullptr;
+      std::shared_ptr<BinaryInstruction<__int128, __int128, __int128>> sub_instruction = nullptr;
 
       if (pm == PLUS){
         sub_instruction = std::make_shared<AddInstruction<__int128>>();
@@ -306,7 +306,7 @@ void get_instructions(std::vector<std::shared_ptr<AccumulatorInstruction<__int12
       pm = no_cmatch[2];
       arg2 = no_cmatch[3];
 
-      std::shared_ptr<Instruction<__int128>> sub_instruction = nullptr;
+      std::shared_ptr<BinaryInstruction<__int128, __int128, __int128>> sub_instruction = nullptr;
 
       if (pm == PLUS){
         sub_instruction = std::make_shared<AddInstruction<__int128>>();
@@ -371,35 +371,36 @@ bool GreaterThanCondition<T>::operator()(const T& arg1, const T& arg2) const {
 // INSTRUCTIONS
 //==============
 
-template<class R>
-Instruction<R>::Instruction(){}
+template<class R, class... Args>
+Instruction<R, Args...>::Instruction(){}
 
-template<class R>
-Instruction<R>::Instruction(const std::shared_ptr<Condition>& condition){
+template<class R, class... Args>
+Instruction<R, Args...>::Instruction(const std::shared_ptr<Condition<const Args&...>>& condition){
   this->condition = condition;
 }
 
 template<class R, class A1>
-UnaryInstruction<R, A1>::UnaryInstruction() : Instruction<R>() {
+UnaryInstruction<R, A1>::UnaryInstruction() : Instruction<R, A1>() {
 }
 
 template<class R, class A1>
-UnaryInstruction<R, A1>::UnaryInstruction(const std::shared_ptr<Condition>& condition) : Instruction<R>(condition) {
+UnaryInstruction<R, A1>::UnaryInstruction(const std::shared_ptr<UnaryCondition<A1>>& condition) : Instruction<R, A1>(condition) {
+  this->condition = condition;
 }
 
 template<class R, class A1, class A2>
-BinaryInstruction<R, A1, A2>::BinaryInstruction() : Instruction<R>() {
+BinaryInstruction<R, A1, A2>::BinaryInstruction() : Instruction<R, A1, A2>() {
 }
 
 template<class R, class A1, class A2>
-BinaryInstruction<R, A1, A2>::BinaryInstruction(const std::shared_ptr<Condition>& condition): Instruction<R>(condition) {
+BinaryInstruction<R, A1, A2>::BinaryInstruction(const std::shared_ptr<BinaryCondition<A1, A2>>& condition): Instruction<R, A1, A2>(condition) {
 }
 
 template<class T>
 AddInstruction<T>::AddInstruction() : BinaryInstruction<T, T, T>() {}
 
 template<class T>
-AddInstruction<T>::AddInstruction(const std::shared_ptr<Condition>& condition) : BinaryInstruction<T, T, T>(condition) {}
+AddInstruction<T>::AddInstruction(const std::shared_ptr<BinaryCondition<T, T>>& condition) : BinaryInstruction<T, T, T>(condition) {}
 
 template<class T>
 T AddInstruction<T>::operator()(const T& arg1, const T& arg2) const {
@@ -410,7 +411,7 @@ template<class T>
 SubtractInstruction<T>::SubtractInstruction() : BinaryInstruction<T, T, T>() {}
 
 template<class T>
-SubtractInstruction<T>::SubtractInstruction(const std::shared_ptr<Condition>& condition) : BinaryInstruction<T, T, T>(condition) {}
+SubtractInstruction<T>::SubtractInstruction(const std::shared_ptr<BinaryCondition<T, T>>& condition) : BinaryInstruction<T, T, T>(condition) {}
 
 template<class T>
 T SubtractInstruction<T>::operator()(const T& arg1, const T& arg2) const {
@@ -418,14 +419,14 @@ T SubtractInstruction<T>::operator()(const T& arg1, const T& arg2) const {
 }
 
 template<class T>
-AccumulatorCondition<T>::AccumulatorCondition(const enum side_t& acc_pos, const std::shared_ptr<Condition>& condition) : BinaryCondition<T, T>()
+AccumulatorCondition<T>::AccumulatorCondition(const enum side_t& acc_pos, const std::shared_ptr<BinaryCondition<T, T>>& condition) : BinaryCondition<T, T>()
 {
   this->acc_pos = acc_pos;
   this->condition = condition;
 }
 
 template<class T>
-bool AccumulatorCondition<T>::operator()(const T& acc, const T& arg){
+bool AccumulatorCondition<T>::operator()(const T& acc, const T& arg) const {
 
   T left_val, right_val;
 
@@ -445,7 +446,7 @@ AccumulatorInstruction<T>::AccumulatorInstruction(
                                                   const enum side_t& acc_pos,
                                                   const T& second_arg,
                                                   const T& condition_arg,
-                                                  const std::shared_ptr<Instruction<T>>& instruction,
+                                                  const std::shared_ptr<BinaryInstruction<T, T, T>>& instruction,
                                                   const std::shared_ptr<AccumulatorCondition<T>>& condition
                                                 ){
     this->acc_pos = acc_pos;
@@ -456,7 +457,7 @@ AccumulatorInstruction<T>::AccumulatorInstruction(
 }
 
 template<class T>
-T AccumulatorInstruction<T>::operator()(const T& accumulator_value){
+T AccumulatorInstruction<T>::operator()(const T& accumulator_value) const {
 
   T left_val, right_val;
 
