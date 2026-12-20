@@ -1,257 +1,123 @@
 #include <iostream>
-#include <memory>
 #include <string>
-#include <format>
 #include <vector>
-#include <regex>
-#include <tuple>
 #include <unordered_set>
+#include <unordered_map>
+#include <regex>
+#include <format>
+#include <queue>
+#include <memory>
 
 #include "../aoc_std.h"
 
-//class definitions
-template<class... Args>
-class Condition;
+struct condition_t;
+struct instruction_t;
 
-template<class A1>
-class UnaryCondition;
+class ReverseCalculator;
 
-template<class A1, class A2>
-class BinaryCondition;
+using instruction_list_t = std::vector<instruction_t>;
 
-template<class T>
-class LessThanCondition;
-
-template<class T>
-class GreaterThanCondition;
-
-template<class T>
-class AccumulatorCondition;
-
-template<class R, class... Args>
-class Instruction;
-
-template<class R, class A1>
-class UnaryInstruction;
-
-template<class R, class A1, class A2>
-class BinaryInstruction;
-
-template<class T>
-class AddInstruction;
-
-template<class T>
-class SubtractInstruction;
-
-template<class T>
-class AccumulatorInstruction;
-
-//CONSTANTS
+const std::string LT_STRING = "<";
+const std::string GT_STRING = ">";
+const std::string PLUS_STRING = "+";
+const std::string MINUS_STRING = "-";
 const std::string ACCUMULATOR = "acc";
-const std::string LT = "<";
-const std::string GT = ">";
-const std::string PLUS = "+";
-const std::string MINUS = "-";
+const __int128 VALUE = 2026;
 
-const __int128 ACC_START_VALUE = 2026;
+struct condition_t{
 
-enum side_t {LEFT, RIGHT};
+  enum type_t{
+    LESS_THAN,
+    GREATER_THAN,
+    EMPTY //empty condition returns always true
+  };
 
-template<class... Args>
-class Condition {
-public:
-    virtual ~Condition() = default;
+  enum type_t type;
+  __int128 condition_arg;
 
-    virtual bool operator()(const Args&... args) const = 0;
-};
-
-
-template<class A1>
-class UnaryCondition : public Condition<A1> {
-
-  public:
-
-    virtual bool operator()(const A1&) const = 0;
+  bool apply(const __int128&) const;
 
 };
 
-template<class A1, class A2>
-class BinaryCondition : public Condition<A1, A2> {
+struct instruction_t{
 
-  public:
+  enum type_t{
+    PLUS,
+    MINUS
+  };
 
-    virtual bool operator()(const A1&, const A2&) const = 0;
+  struct condition_t condition;
+  __int128 summation_arg;
+  bool accumulator_is_left_arg = false;
+  enum type_t type;
+
+  __int128 apply(const __int128&) const;
+  std::unordered_set<__int128> inverse(const __int128&) const;
 
 };
 
-template<class T>
-class LessThanCondition : public BinaryCondition<T, T> {
-
-  public:
-
-    bool operator()(const T&, const T&) const;
-};
-
-template<class T>
-class GreaterThanCondition : public BinaryCondition<T, T> {
-
-  public:
-
-    bool operator()(const T&, const T&) const;
-};
-
-template<class R, class... Args>
-class Instruction{
+class ReverseCalculator{
 
   protected:
 
-    std::shared_ptr<Condition<const Args&...>> condition = nullptr;
+    struct calculation_t;
+    struct pending_calculation_t;
 
-  public:
-
-    virtual ~Instruction() = default;
-    Instruction();
-    Instruction(const std::shared_ptr<Condition<const Args&...>>&);
-
-    virtual bool has_condition() const;
-    virtual bool apply_condition(const Args&...) const;
-
-    virtual R operator()(const Args&... args) const = 0;
-
-};
-
-template<class R, class A1>
-class UnaryInstruction : public Instruction<R, A1> {
-
-  public:
-
-    UnaryInstruction();
-    UnaryInstruction(const std::shared_ptr<UnaryCondition<A1>>&);
-
-    virtual R operator()(const A1&) const = 0;
-    virtual void inverse(const R&, std::unordered_set<A1>&) const = 0;
-};
-
-template<class R, class A1, class A2>
-class BinaryInstruction : public Instruction<R, A1, A2> {
-
-  public:
-
-    BinaryInstruction();
-    BinaryInstruction(const std::shared_ptr<BinaryCondition<A1, A2>>&);
-
-    virtual R operator()(const A1&, const A2&) const = 0;
-
-};
-
-template<class T>
-class AddInstruction : public BinaryInstruction<T, T, T> {
-
-  public:
-
-
-    AddInstruction();
-    AddInstruction(const std::shared_ptr<BinaryCondition<T, T>>&);
-
-    T operator()(const T&, const T&) const;
-};
-
-template<class T>
-class UnaryAddInstruction : public UnaryInstruction<T, T> {
+    using result_map_t = std::vector<std::unordered_map<__int128, __int128>>;
+    using pending_calculation_map_t = std::unordered_map<int, std::unordered_map<__int128, std::vector<std::shared_ptr<struct pending_calculation_t>>>>;
 
   protected:
 
-    std::shared_ptr<BinaryCondition<T, T>> binary_condition;
-    enum side_t acc_pos;
-    T fixed_arg;
-    T condition_arg;
+    struct calculation_t{
+
+      int previous_instructions;
+      __int128 result_value;
+
+      bool operator<(const struct calculation_t& other) const {
+
+        if (previous_instructions != other.previous_instructions) return (previous_instructions < other.previous_instructions);
+        return (result_value < other.result_value);
+
+      }
+
+      bool operator==(const struct calculation_t& other) const {
+        return ((previous_instructions == other.previous_instructions) && (result_value == other.result_value));
+      }
+
+    };
+
+    struct calculation_hash_t{
+
+      size_t operator()(const calculation_t& calc) const{
+        size_t a = std::hash<__int128>()(calc.previous_instructions);
+        size_t b = std::hash<__int128>()(calc.result_value);
+
+        return aoc::combine_hash(a, b);
+      }
+
+    };
+
+    struct pending_calculation_t{
+
+      struct calculation_t calculation_ref;
+
+      int n_pending_calculations;
+      __int128 n_possible_inputs;
+
+    };
+
+    instruction_list_t* instruction_list = nullptr;
+
+    void resolve_dependency_chain(result_map_t&, pending_calculation_map_t&, const struct calculation_t&) const;
 
   public:
 
+    ReverseCalculator(instruction_list_t&);
 
-    UnaryAddInstruction();
-    UnaryAddInstruction(const std::shared_ptr<BinaryCondition<T, T>>&, const enum side_t&, const T&, const T&);
-
-    bool has_condition() const;
-    bool apply_condition(const T&) const;
-
-    T operator()(const T&) const;
-    void inverse(const T&, std::unordered_set<T>&) const;
+    __int128 operator()(const __int128&);
 };
 
-template<class T>
-class SubtractInstruction : public BinaryInstruction<T, T, T> {
-
-  public:
-
-
-    SubtractInstruction();
-    SubtractInstruction(const std::shared_ptr<BinaryCondition<T, T>>&);
-
-    T operator()(const T&, const T&) const;
-    void inverse(const T&, std::unordered_set<T>&) const;
-};
-
-template<class T>
-class UnarySubtractInstruction : public UnaryInstruction<T, T> {
-
-  protected:
-
-    std::shared_ptr<BinaryCondition<T, T>> binary_condition;
-    enum side_t acc_pos;
-    T fixed_arg;
-    T condition_arg;
-
-  public:
-
-
-    UnarySubtractInstruction();
-    UnarySubtractInstruction(const std::shared_ptr<BinaryCondition<T, T>>&, const enum side_t&, const T&, const T&);
-
-    bool has_condition() const;
-    bool apply_condition(const T&) const;
-
-    T operator()(const T&) const;
-    void inverse(const T&, std::unordered_set<T>&) const;
-};
-
-
-template<class T>
-class AccumulatorCondition : BinaryCondition<T, T>{
-
-  protected:
-
-    enum side_t acc_pos;
-    std::shared_ptr<BinaryCondition<T, T>> condition = nullptr;
-
-  public:
-
-    AccumulatorCondition(const enum side_t&, const std::shared_ptr<BinaryCondition<T, T>>&);
-
-    bool operator()(const T&, const T&) const;
-};
-
-template<class T>
-class AccumulatorInstruction : UnaryInstruction<T, T>{
-
-  protected:
-
-    std::shared_ptr<AccumulatorCondition<T>> condition = nullptr;
-    std::shared_ptr<BinaryInstruction<T, T, T>> instruction = nullptr;
-
-    enum side_t acc_pos;
-    T second_arg;
-    T condition_arg;
-
-  public:
-
-    AccumulatorInstruction(const enum side_t&, const T&, const T&, const std::shared_ptr<BinaryInstruction<T, T, T>>&, const std::shared_ptr<AccumulatorCondition<T>>&);
-
-    T operator()(const T&) const;
-    void inverse(const T&, std::unordered_set<T>&) const;
-};
-
-void get_instructions(std::vector<std::shared_ptr<UnaryInstruction<__int128, __int128>>>&);
+void get_instructions(instruction_list_t&);
 __int128 solve();
 
 int main(int argc, char** argv){
@@ -261,7 +127,17 @@ int main(int argc, char** argv){
   return 0;
 }
 
-void get_instructions(std::vector<std::shared_ptr<UnaryInstruction<__int128, __int128>>>& instruction_list){
+__int128 solve() {
+
+  instruction_list_t instruction_list;
+  get_instructions(instruction_list);
+
+  ReverseCalculator calc(instruction_list);
+
+  return (calc(VALUE));
+}
+
+void get_instructions(instruction_list_t& instruction_list){
 
   instruction_list.clear();
 
@@ -287,9 +163,6 @@ void get_instructions(std::vector<std::shared_ptr<UnaryInstruction<__int128, __i
                                                                             )
                                                     );
 
-  std::cout << no_condition_regex_string << "\n";
-  std::cout << condition_regex_string << "\n";
-
   std::regex no_condition_regex(no_condition_regex_string + "(.*)");
   std::regex condition_regex(condition_regex_string + "(.*)");
 
@@ -303,7 +176,6 @@ void get_instructions(std::vector<std::shared_ptr<UnaryInstruction<__int128, __i
     bool condition_matched = std::regex_match(line, cmatch, condition_regex);
 
     if (condition_matched){
-      //string with condition
 
       std::string arg1, pm, arg2, gt_lt, num;
 
@@ -313,404 +185,321 @@ void get_instructions(std::vector<std::shared_ptr<UnaryInstruction<__int128, __i
       gt_lt = cmatch[4];
       num = cmatch[5];
 
-      std::shared_ptr<BinaryCondition<__int128, __int128>> sub_condition = nullptr;
+      struct instruction_t instruction;
 
-      if (gt_lt == LT){
-        sub_condition = std::make_shared<LessThanCondition<__int128>>();
+      if (gt_lt == LT_STRING){
+        instruction.condition.type = condition_t::type_t::LESS_THAN;
       }
-      else if (gt_lt == GT){
-        sub_condition = std::make_shared<GreaterThanCondition<__int128>>();
+      else if (gt_lt == GT_STRING){
+        instruction.condition.type = condition_t::type_t::GREATER_THAN;
+      }
+      else {
+        throw std::runtime_error("Condition needs to be < or >");
       }
 
-      enum side_t acc_side = (arg1 == ACCUMULATOR ? side_t::LEFT : side_t::RIGHT);
-      __int128 second_arg = (arg1 == ACCUMULATOR ? std::stoll(arg2) : std::stoll(arg1));
-      __int128 condition_arg = std::stoll(num);
+      instruction.condition.condition_arg = std::stoll(num);
 
-      std::shared_ptr<UnaryInstruction<__int128, __int128>> instruction;
+      if (pm == PLUS_STRING){
 
-      if (pm == PLUS){
-        instruction = std::make_shared<UnaryAddInstruction<__int128>>(
-                                                                        sub_condition,
-                                                                        acc_side,
-                                                                        second_arg,
-                                                                        condition_arg
-                                                                      );
+        instruction.type = instruction_t::type_t::PLUS;
+        if (arg1 == ACCUMULATOR) instruction.summation_arg = std::stoll(arg2);
+        else if (arg2 == ACCUMULATOR) instruction.summation_arg = std::stoll(arg1);
+        else throw std::runtime_error("The accumulator needs to be present in the instruction");
       }
-      else if (pm == MINUS){
-        instruction = std::make_shared<UnarySubtractInstruction<__int128>>(
-                                                                                sub_condition,
-                                                                                acc_side,
-                                                                                second_arg,
-                                                                                condition_arg
-                                                                                );
+      else if (pm == MINUS_STRING){
+
+        instruction.type = instruction_t::type_t::MINUS;
+        if (arg1 == ACCUMULATOR) {
+          instruction.summation_arg = std::stoll(arg2);
+          instruction.accumulator_is_left_arg = true;
+        }
+        else if (arg2 == ACCUMULATOR) {
+          instruction.summation_arg = std::stoll(arg1);
+          instruction.accumulator_is_left_arg = false;
+        }
+        else throw std::runtime_error("The accumulator needs to be present in the instruction");
+
+      }
+      else {
+        throw std::runtime_error("Instruction has to be either + or -");
       }
 
       instruction_list.push_back(instruction);
 
-    }//condition matched
-    else{
+
+    }
+    else if (no_condition_matched){
+
       std::string arg1, pm, arg2;
 
       arg1 = no_cmatch[1];
       pm = no_cmatch[2];
       arg2 = no_cmatch[3];
 
-      std::shared_ptr<BinaryCondition<__int128, __int128>> sub_condition = nullptr;
+      struct instruction_t instruction;
 
-      enum side_t acc_side = (arg1 == ACCUMULATOR ? side_t::LEFT : side_t::RIGHT);
-      __int128 second_arg = (arg1 == ACCUMULATOR ? std::stoll(arg2) : std::stoll(arg1));
-      __int128 condition_arg = 0;
+      instruction.condition.type = condition_t::type_t::EMPTY;
 
-      std::shared_ptr<UnaryInstruction<__int128, __int128>> instruction;
+      if (pm == PLUS_STRING){
 
-      if (pm == PLUS){
-        instruction = std::make_shared<UnaryAddInstruction<__int128>>(
-                                                                        sub_condition,
-                                                                        acc_side,
-                                                                        second_arg,
-                                                                        condition_arg
-                                                                      );
+        instruction.type = instruction_t::type_t::PLUS;
+        if (arg1 == ACCUMULATOR) instruction.summation_arg = std::stoll(arg2);
+        else if (arg2 == ACCUMULATOR) instruction.summation_arg = std::stoll(arg1);
+        else throw std::runtime_error("The accumulator needs to be present in the instruction");
       }
-      else if (pm == MINUS){
-        instruction = std::make_shared<UnarySubtractInstruction<__int128>>(
-                                                                                sub_condition,
-                                                                                acc_side,
-                                                                                second_arg,
-                                                                                condition_arg
-                                                                                );
+      else if (pm == MINUS_STRING){
+
+        instruction.type = instruction_t::type_t::MINUS;
+        if (arg1 == ACCUMULATOR) {
+          instruction.summation_arg = std::stoll(arg2);
+          instruction.accumulator_is_left_arg = true;
+        }
+        else if (arg2 == ACCUMULATOR) {
+          instruction.summation_arg = std::stoll(arg1);
+          instruction.accumulator_is_left_arg = false;
+        }
+        else throw std::runtime_error("The accumulator needs to be present in the instruction");
+
+    }
+    else throw std::runtime_error("FAULTY INSTRUCTION GIVEN");
+
+    instruction_list.push_back(instruction);
+
+  }
+
+  }
+}
+
+
+
+bool condition_t::apply(const __int128& arg) const {
+
+  if (this->type == type_t::EMPTY) return true;
+  else if (this->type == type_t::LESS_THAN) return (arg < this->condition_arg);
+  else if (this->type == type_t::GREATER_THAN) return (arg > this->condition_arg);
+  else return false;
+}
+
+__int128 instruction_t::apply(const __int128& arg) const {
+
+  if (this->condition.apply(arg)) {
+    if (this->type == instruction_t::type_t::PLUS){
+      return (arg + this->summation_arg);
+    }
+    else if (this->type == instruction_t::type_t::MINUS){
+      if (accumulator_is_left_arg){
+        return (arg - this->summation_arg);
+      }
+      else{
+        return (this->summation_arg - arg);
+      }
+    }
+    else {
+      throw std::runtime_error("Invalid type");
+    }
+  }
+  else return arg;
+}
+
+std::unordered_set<__int128> instruction_t::inverse(const __int128& arg) const {
+
+  std::unordered_set<__int128> inverse_args;
+
+  __int128 inverse_res = 0;
+
+  if (this->type == instruction_t::type_t::PLUS){
+    inverse_res = (arg - this->summation_arg);
+  }
+  else if (this->type == instruction_t::type_t::MINUS){
+
+    if (accumulator_is_left_arg){
+      inverse_res = (arg + this->summation_arg);
+    }
+    else {
+      inverse_res = (this->summation_arg - arg);
+
+    }
+
+  }
+
+  if (this->condition.apply(inverse_res)) inverse_args.insert(inverse_res);
+
+  if (!this->condition.apply(arg)) inverse_args.insert(arg);
+
+  return inverse_args;
+}
+
+ReverseCalculator::ReverseCalculator(instruction_list_t& instruction_list){
+  this->instruction_list = &instruction_list;
+}
+
+void ReverseCalculator::resolve_dependency_chain(
+                                                  typename ReverseCalculator::result_map_t& known_results,
+                                                  typename ReverseCalculator::pending_calculation_map_t& dependency_map,
+                                                  const struct calculation_t& resolved_calculation
+                                                )
+                                                const{
+
+    std::queue<struct calculation_t> resolved_calculations;
+    resolved_calculations.push(resolved_calculation);
+
+    while(resolved_calculations.size() > 0){
+
+      struct calculation_t calc = std::move(resolved_calculations.front());
+      resolved_calculations.pop();
+
+      if (!dependency_map.contains(calc.previous_instructions)
+            ||
+          !dependency_map[calc.previous_instructions].contains(calc.result_value)
+        ){
+          //no pending calculations for this result, continue
+          continue;
+        }
+
+      else{
+        //pending calculations are waiting for this calculation
+
+        //getting the value that was calculated
+        __int128 prev_results = known_results[calc.previous_instructions][calc.result_value];
+
+        for (const std::shared_ptr<struct pending_calculation_t>& pending_ref : dependency_map[calc.previous_instructions][calc.result_value]){
+
+          pending_ref->n_possible_inputs += prev_results;
+          pending_ref->n_pending_calculations -= 1;
+
+          if (pending_ref->n_pending_calculations == 0){
+
+            //we have fully resolved a pending calculation
+            //we can enter the value, then add it to the resolved chain
+            known_results [pending_ref->calculation_ref.previous_instructions]
+                          [pending_ref->calculation_ref.result_value] = pending_ref->n_possible_inputs;
+
+            //add it to the resolve chain
+            resolved_calculations.push(pending_ref->calculation_ref);
+
+          }
+
+        }
+
+        //removing the values from the dependency map
+        dependency_map[calc.previous_instructions].erase(dependency_map[calc.previous_instructions].find(calc.result_value));
+
       }
 
-      instruction_list.push_back(instruction);
+    }
+
+}
+
+__int128 ReverseCalculator::operator()(const __int128& result_value){
+
+  int n_instructions = this->instruction_list->size();
+
+  //this maps like this: known_results[n_previous_instructions][number] = n_possible_inputs
+  result_map_t known_results(n_instructions+1);
+  pending_calculation_map_t dependency_map;
+  std::unordered_set<struct calculation_t, struct calculation_hash_t> queued_calculations;
+
+  //this is the list of calculations needed to be finished
+  std::queue<struct calculation_t> calculations;
+
+  struct calculation_t start {n_instructions, VALUE};
+  calculations.push(start);
+  queued_calculations.insert(start);
+
+  while(calculations.size() > 0){
+
+    std::cout << calculations.size() << "\n";
+
+    struct calculation_t calc = std::move(calculations.front());
+    calculations.pop();
+
+    queued_calculations.erase(queued_calculations.find(calc));
+
+    //checking if the calculation can be finished
+    if (calc.previous_instructions == 0){
+      //finished, only one possible
+      known_results[0][calc.result_value] = 1;
+      resolve_dependency_chain(known_results, dependency_map, calc);
+      continue;
+    }
+    else{
+
+      instruction_t* inst = &((*instruction_list)[calc.previous_instructions-1]);
+      //getting the values we need to explore
+      std::unordered_set<__int128> prev_results = inst->inverse(calc.result_value);
+
+      //checking if all values to be known are available
+      bool all_available = true;
+
+      for(const __int128& input : prev_results){
+
+        if (!known_results[calc.previous_instructions - 1].contains(input)){
+          all_available = false;
+          break;
+        }
+      }
+
+      if (all_available){
+
+        //all needed parts are known, insert and resolve
+        __int128 n_prev_inputs = 0;
+
+        for(const __int128& input : prev_results){
+          n_prev_inputs += known_results[calc.previous_instructions-1][input];
+        }
+
+        //inserting
+        known_results[calc.previous_instructions][calc.result_value] = n_prev_inputs;
+
+        resolve_dependency_chain(known_results, dependency_map, calc);
+        continue;
+      }
+      else{
+
+        //needs to be calculated
+        std::shared_ptr<struct pending_calculation_t> pending = std::make_shared<struct pending_calculation_t>();
+
+        pending->calculation_ref = calc;
+        pending->n_pending_calculations = 0;
+        pending->n_possible_inputs = 0;
+
+        for (const __int128& input : prev_results){
+
+          //check if we know the input
+          if (known_results[calc.previous_instructions - 1].contains(input)){
+            pending->n_possible_inputs += known_results[calc.previous_instructions - 1][input];
+          }
+          else{
+
+            //not known
+            pending->n_pending_calculations += 1;
+
+            if (!dependency_map.contains(calc.previous_instructions - 1)){
+              std::unordered_map<__int128, std::vector<std::shared_ptr<struct pending_calculation_t>>> mp;
+              dependency_map[calc.previous_instructions - 1] = mp;
+            }
+            if (!dependency_map[calc.previous_instructions - 1].contains(input)){
+              std::vector<std::shared_ptr<struct pending_calculation_t>> vec;
+              dependency_map[calc.previous_instructions - 1][input] = vec;
+            }
+
+            dependency_map[calc.previous_instructions - 1][input].push_back(pending);
+            //pushing the new task
+            struct calculation_t new_calc {calc.previous_instructions - 1, input};
+            if (!queued_calculations.contains(new_calc)){
+                calculations.push(new_calc);
+                queued_calculations.insert(new_calc);
+            }
+
+          }
+
+        }
+
+      }
+
     }
 
   }
 
-}
-
-__int128 solve(){
-
-  std::vector<std::shared_ptr<UnaryInstruction<__int128, __int128>>> instruction_list;
-  get_instructions(instruction_list);
-
-
-  std::unordered_set<__int128> start_values;
-  start_values.insert(ACC_START_VALUE);
-
-  auto begin = instruction_list.rbegin();
-
-  while (begin != instruction_list.rend()){
-
-    std::unordered_set<__int128> new_possible_inputs;
-
-    std::cout << static_cast<int>(std::distance(begin, instruction_list.rend())) << ", " << start_values.size() << "\n";
-
-    for(const __int128& output : start_values){
-
-      (*begin)->inverse(output, new_possible_inputs);
-    }
-
-    start_values = std::move(new_possible_inputs);
-
-    begin++;
-  }
-
-  std::cout << "\n\n";
-
-  return static_cast<__int128>(start_values.size());
-}
-
-//============
-// CONDITIONS
-//============
-
-template<class T>
-bool LessThanCondition<T>::operator()(const T& arg1, const T& arg2) const {
-  return (arg1 < arg2);
-}
-
-template<class T>
-bool GreaterThanCondition<T>::operator()(const T& arg1, const T& arg2) const {
-  return (arg1 > arg2);
-}
-
-//==============
-// INSTRUCTIONS
-//==============
-
-template<class R, class... Args>
-Instruction<R, Args...>::Instruction(){}
-
-template<class R, class... Args>
-Instruction<R, Args...>::Instruction(const std::shared_ptr<Condition<const Args&...>>& condition){
-  this->condition = condition;
-}
-
-template<class R, class... Args>
-bool Instruction<R, Args...>::apply_condition(const Args&... args) const {
-  if (this->condition.get() == nullptr) return true;
-  else return ((*this->condition)(args...));
-}
-
-template<class R, class... Args>
-bool Instruction<R, Args...>::has_condition() const {
-  if (this->condition.get() == nullptr) return false;
-  else return true;
-}
-
-template<class R, class A1>
-UnaryInstruction<R, A1>::UnaryInstruction() : Instruction<R, A1>() {
-}
-
-template<class R, class A1>
-UnaryInstruction<R, A1>::UnaryInstruction(const std::shared_ptr<UnaryCondition<A1>>& condition) : Instruction<R, A1>(condition) {
-  this->condition = condition;
-}
-
-template<class R, class A1, class A2>
-BinaryInstruction<R, A1, A2>::BinaryInstruction() : Instruction<R, A1, A2>() {
-}
-
-template<class R, class A1, class A2>
-BinaryInstruction<R, A1, A2>::BinaryInstruction(const std::shared_ptr<BinaryCondition<A1, A2>>& condition): Instruction<R, A1, A2>(condition) {
-}
-
-template<class T>
-AddInstruction<T>::AddInstruction() : BinaryInstruction<T, T, T>() {}
-
-template<class T>
-AddInstruction<T>::AddInstruction(const std::shared_ptr<BinaryCondition<T, T>>& condition) : BinaryInstruction<T, T, T>(condition) {}
-
-template<class T>
-T AddInstruction<T>::operator()(const T& arg1, const T& arg2) const {
-  return (arg1 + arg2);
-}
-
-template<class T>
-UnaryAddInstruction<T>::UnaryAddInstruction() : UnaryInstruction<T, T>() {
-}
-
-template<class T>
-UnaryAddInstruction<T>::UnaryAddInstruction(
-                                                const std::shared_ptr<BinaryCondition<T, T>>& binary_condition,
-                                                const enum side_t& acc_pos,
-                                                const T& fixed_arg,
-                                                const T& condition_arg
-                                            ) : UnaryInstruction<T, T>(){
-  this->binary_condition = binary_condition;
-  this->acc_pos = acc_pos;
-  this->fixed_arg = fixed_arg;
-  this->condition_arg = condition_arg;
-}
-
-template<class T>
-bool UnaryAddInstruction<T>::has_condition() const {
-  return (this->binary_condition.get() != nullptr);
-}
-
-template<class T>
-bool UnaryAddInstruction<T>::apply_condition(const T& acc) const {
-
-
-  return ((*this->binary_condition)(acc, this->condition_arg));
-}
-
-template<class T>
-T UnaryAddInstruction<T>::operator()(const T& acc) const {
-
-  T left, right;
-
-  if (this->acc_pos == side_t::LEFT){
-    left = acc;
-    right = this->fixed_arg;
-  }
-  else{
-    left = this->fixed_arg;
-    right = acc;
-  }
-
-  if (this->has_condition()){
-    if (!this->apply_condition(acc)) return acc;
-  }
-
-  return (acc + fixed_arg);
-}
-
-template<class T>
-void UnaryAddInstruction<T>::inverse(const T& output, std::unordered_set<T>& possible_inputs) const {
-
-  T prev = (output - this->fixed_arg);
-
-  if (this->has_condition()){
-    if (this->apply_condition(prev)){
-      possible_inputs.insert(prev);
-    }
-
-    if (!this->apply_condition(output)){
-      possible_inputs.insert(output);
-    }
-
-  }
-  else {
-    possible_inputs.insert(prev);
-  }
-}
-
-template<class T>
-SubtractInstruction<T>::SubtractInstruction() : BinaryInstruction<T, T, T>() {}
-
-template<class T>
-SubtractInstruction<T>::SubtractInstruction(const std::shared_ptr<BinaryCondition<T, T>>& condition) : BinaryInstruction<T, T, T>(condition) {}
-
-template<class T>
-T SubtractInstruction<T>::operator()(const T& arg1, const T& arg2) const {
-  return (arg1 - arg2);
-}
-
-template<class T>
-UnarySubtractInstruction<T>::UnarySubtractInstruction() : UnaryInstruction<T, T>() {
-}
-
-template<class T>
-UnarySubtractInstruction<T>::UnarySubtractInstruction(
-                                                const std::shared_ptr<BinaryCondition<T, T>>& binary_condition,
-                                                const enum side_t& acc_pos,
-                                                const T& fixed_arg,
-                                                const T& condition_arg
-                                            ) : UnaryInstruction<T, T>(){
-  this->binary_condition = binary_condition;
-  this->acc_pos = acc_pos;
-  this->fixed_arg = fixed_arg;
-  this->condition_arg = condition_arg;
-}
-
-template<class T>
-bool UnarySubtractInstruction<T>::has_condition() const {
-  return (this->binary_condition.get() != nullptr);
-}
-
-template<class T>
-bool UnarySubtractInstruction<T>::apply_condition(const T& acc) const {
-
-  return ((*this->binary_condition)(acc, this->condition_arg));
-}
-
-template<class T>
-T UnarySubtractInstruction<T>::operator()(const T& acc) const {
-
-  T left, right;
-
-  if (this->acc_pos == side_t::LEFT){
-    left = acc;
-    right = this->fixed_arg;
-  }
-  else{
-    left = this->fixed_arg;
-    right = acc;
-  }
-
-  if (this->has_condition()){
-    if (!this->apply_condition(acc)) return acc;
-  }
-
-  return (left - right);
-}
-
-template<class T>
-void UnarySubtractInstruction<T>::inverse(const T& output, std::unordered_set<T>& possible_inputs) const {
-
-  T prev;
-
-  if (this->acc_pos == side_t::LEFT){
-    prev = (output + this->fixed_arg);
-  }
-  else{
-    prev = (this->fixed_arg - output);
-  }
-
-  if (this->has_condition()){
-    if (this->apply_condition(prev)){
-      possible_inputs.insert(prev);
-    }
-
-    if (!this->apply_condition(output)){
-      possible_inputs.insert(output);
-    }
-
-  }
-  else {
-    possible_inputs.insert(prev);
-  }
-}
-
-template<class T>
-AccumulatorCondition<T>::AccumulatorCondition(const enum side_t& acc_pos, const std::shared_ptr<BinaryCondition<T, T>>& condition) : BinaryCondition<T, T>()
-{
-  this->acc_pos = acc_pos;
-  this->condition = condition;
-}
-
-template<class T>
-bool AccumulatorCondition<T>::operator()(const T& acc, const T& arg) const {
-
-  T left_val, right_val;
-
-  if (this->acc_pos == side_t::LEFT){
-    left_val = acc;
-    right_val = arg;
-  }
-  else{
-    left_val = arg;
-    right_val = acc;
-  }
-  return ((*this->condition)(left_val, right_val));
-}
-
-template<class T>
-AccumulatorInstruction<T>::AccumulatorInstruction(
-                                                  const enum side_t& acc_pos,
-                                                  const T& second_arg,
-                                                  const T& condition_arg,
-                                                  const std::shared_ptr<BinaryInstruction<T, T, T>>& instruction,
-                                                  const std::shared_ptr<AccumulatorCondition<T>>& condition
-                                                ){
-    this->acc_pos = acc_pos;
-    this->second_arg = second_arg;
-    this->condition_arg = condition_arg;
-    this->instruction = instruction;
-    this->condition = condition;
-}
-
-template<class T>
-T AccumulatorInstruction<T>::operator()(const T& accumulator_value) const {
-
-  T left_val, right_val;
-
-  if (this->acc_pos == side_t::LEFT){
-    left_val = accumulator_value;
-    right_val = this->second_arg;
-  }
-  else{
-    left_val = this->second_arg;
-    right_val = accumulator_value;
-  }
-
-  bool condition_applied = true;
-
-  if (static_cast<bool>(this->condition)){
-    condition_applied = ((*this->condition)(accumulator_value, this->condition_arg));
-  }
-
-  if (condition_applied){
-    return ((*this->instruction)(left_val, right_val));
-  }
-  else{
-    return accumulator_value;
-  }
-}
-
-template<class T>
-void AccumulatorInstruction<T>::inverse(const T& output, std::unordered_set<T>& possible_inputs) const {
-
-
-
+  return known_results[n_instructions][VALUE];
 }

@@ -464,6 +464,93 @@ namespace aoc{
     return (*this);
   }
 
+  //=====================
+  // SORTING & INSERTION
+  //=====================
+
+  template<class T, class iterator_t>
+  iterator_t bisect_left(const iterator_t& begin, const iterator_t& end, const T& val) requires (std::same_as<std::iter_value_t<iterator_t>, T>){
+    //returns the iterator position where to insert T, i.e. if it is the result, *(it-1) < T <= *(it)
+
+    std::function<bool(const T&, const T&)> equal = [](const T& a, const T& b){return !((a < b) || (b < a));};
+    std::function<bool(const T&, const T&)> leq = [](const T& a, const T& b) {return ((a < b) || !(b < a));};
+
+    iterator_t left = begin;
+    iterator_t right = end;
+
+    size_t ldist = 0;
+    size_t rdist = std::distance(begin, end);
+
+    while (ldist < rdist){
+
+      size_t mdist = ((rdist - ldist) >> 1);
+      iterator_t middle = std::next(left, mdist);
+
+      if (leq(val, (*middle))){
+          if ((ldist + mdist) == 0) return middle;
+          else if (*(std::prev(middle)) < val) return middle;
+      }
+
+      //no insertion point found, continue
+      if (leq(val, (*middle))){
+        right = middle;
+        rdist = ldist + mdist;
+      }
+      else{
+        left = std::next(middle);
+        ldist = ldist + mdist + 1;
+      }
+    }
+    //no
+    return left;
+  }
+
+  template<class T, class iterator_t>
+  iterator_t bisect_right(const iterator_t& begin, const iterator_t& end, const T& val) requires (std::same_as<std::iter_value_t<iterator_t>, T>){
+    //returns the iterator position one after the insertion pos for T, i.e. if it is the result, *(it-1) <= T < *(it)
+    std::function<bool(const T&, const T&)> equal = [](const T& a, const T& b){return !((a < b) || (b < a));};
+    std::function<bool(const T&, const T&)> leq = [](const T& a, const T& b) {return ((a < b) || !(b < a));};
+
+    iterator_t left = begin;
+    iterator_t right = end;
+
+    size_t ldist = 0;
+    size_t rdist = std::distance(begin, end);
+
+    while (ldist < rdist){
+
+      size_t mdist = ((rdist - ldist) >> 1);
+      iterator_t middle = std::next(left, mdist);
+
+      if (val < (*middle)){
+          if ((ldist + mdist) == 0) return middle;
+          else if (leq(*(std::prev(middle)), val)) return middle;
+      }
+
+      //no insertion point found, continue
+      if (val < (*middle)){
+        right = middle;
+        rdist = ldist + mdist;
+      }
+      else{
+        left = std::next(middle);
+        ldist = ldist + mdist + 1;
+      }
+    }
+    //no
+    return left;
+  }
+
+  template<InsertContainer container_t>
+  typename container_t::iterator insert_sorted(container_t& container, const typename container_t::value_type& val){
+
+    typename container_t::iterator insert_position = bisect_left(container.begin(), container.end(), val);
+    container.insert(insert_position, val);
+
+
+    return insert_position;
+  }
+
   std::string __int128_to_string(__int128 value) {
 
       if (value == 0) {
@@ -541,6 +628,33 @@ namespace aoc{
     size_t seed = h1;
     seed ^= h2 + 0x9e3779b9 + (seed<<6) + (seed>>2);
     return seed;
+  }
+
+  template<class iterator_t>
+  std::string to_string(
+                        const iterator_t& begin,
+                        const iterator_t& end,
+                        const std::function<std::string(const std::iter_value_t<iterator_t>&)>& as_string
+                      ){
+      std::string s;
+      iterator_t it = begin;
+
+      while (it != end){
+        s += as_string((*it));
+
+        it = std::next(it);
+      }
+
+      return s;
+  }
+
+  template<IsContainer<> container_t>
+  std::string to_string(
+                        const container_t& container,
+                        const std::function<std::string(const typename container_t::value_type&)>& as_string
+                      ){
+
+      return to_string(container.begin(), container.end(), as_string);
   }
 
 }

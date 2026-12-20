@@ -97,6 +97,31 @@ namespace aoc{
                           std::same_as<X, std::map<K, V>>
                         );
 
+  template<class C>
+  concept IsContainer =   (
+                            requires (
+                                        C container
+                                      ){
+                                        { container.begin() } -> std::same_as<typename C::iterator>;
+                                        { container.end() } -> std::same_as<typename C::iterator>;
+                                      }
+                            );
+
+  template<class Container>
+  concept InsertContainer = (
+
+                              IsContainer<Container>
+                              &&
+                              requires
+                                (
+                                  Container container,
+                                  typename Container::const_iterator citerator,
+                                  const typename Container::value_type& vt
+                                ) {
+                                  container.insert(citerator, vt);
+                              }
+                              );
+
 
   //DECLARATIONS
 
@@ -106,7 +131,7 @@ namespace aoc{
 
     public:
 
-      typedef T value_t;
+      typedef T value_type;
       typedef number_t coord_t;
       typedef Identifier identifier_t;
       typedef std::vector<std::vector<T>> grid_t;
@@ -235,7 +260,7 @@ namespace aoc{
   template<class number_t = long long int>
   struct pos_t{
 
-    typedef number_t value_t;
+    typedef number_t value_type;
 
     number_t x = 0;
     number_t y = 0;
@@ -341,7 +366,7 @@ namespace aoc{
 
     public:
 
-      typedef T value_t;
+      typedef T value_type;
       typedef number_t distance_t;
 
       using node_t = Node;
@@ -517,6 +542,20 @@ namespace aoc{
       };
   };
 
+  //=====================
+  // SORTING & INSERTING
+  //=====================
+
+  template<class T, class iterator_t>
+  iterator_t bisect_left(const iterator_t&, const iterator_t&, const T&) requires (std::same_as<std::iter_value_t<iterator_t>, T>);
+  //returns the iterator position where to insert T, i.e. if it is the result, *(it-1) < T <= *(it)
+
+  template<class T, class iterator_t>
+  iterator_t bisect_right(const iterator_t&, const iterator_t&, const T&) requires (std::same_as<std::iter_value_t<iterator_t>, T>);
+  //returns the iterator position one after the insertion pos for T, i.e. if it is the result, *(it-1) <= T < *(it)
+
+  template<InsertContainer container_t>
+  typename container_t::iterator insert_sorted(container_t&, const typename container_t::value_type&);
 
   //=====================
   // GENERAL FUNCTIONS
@@ -548,6 +587,21 @@ namespace aoc{
 
   template<class T, class number_t>
   std::string to_string(const typename Graph<T, number_t>::Node&);
+
+  template<class iterator_t>
+  std::string to_string(
+                        const iterator_t&,
+                        const iterator_t&,
+                        const std::function<std::string(const std::iter_value_t<iterator_t>&)>&
+                        = [](const std::iter_value_t<iterator_t>& v){return std::to_string(v) + " ";}
+                      );
+
+  template<IsContainer<> container_t>
+  std::string to_string(
+                        const container_t&,
+                        const std::function<std::string(const typename container_t::value_type&)>&
+                        = [](const typename container_t::value_type& v){return std::to_string(v) + " ";}
+                        );
 
   size_t combine_hash(const size_t&, const size_t&);
 
