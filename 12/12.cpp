@@ -57,57 +57,80 @@ class Node{
 
     struct connection_t;
 
-    using connection_matrix_t = std::unordered_map<pos_t, std::unordered_map<pos_t, __int128>>;
+    using connection_matrix_t = std::unordered_map<__int128, std::vector<struct connection_t>>;
+    //maps an entry point to a list of exit points, sorted by distance ascending
 
   public:
 
     struct connection_t{
-      pos_t start;
-      pos_t end;
 
+      __int128 exit_point;
       __int128 distance;
+
+      bool operator<(const struct connection_t&) const;
     };
+
 
   protected:
 
+    std::unordered_set<__int128> entry_points;
+    std::unordered_set<__int128> exit_points;
+    std::unordered_set<__int128> top_points;
+    std::unordered_set<__int128> bottom_points;
 
-    connection_matrix_t connections;
+    connection_matrix_t entry_points_to_exit_points;
+    connection_matrix_t bottom_points_to_exit_points;
+    connection_matrix_t entry_points_to_top_points;
 
-    __int128 x;
-    __int128 y;
-
+    //we only need to know the entry and bottom points to exit points
     size_t width;
     size_t height;
 
-
-    void filter_entries(std::unordered_set<pos_t>&, const std::function<bool(const pos_t&)>&) const;
-
   public:
 
+    static std::string to_string(const connection_matrix_t&);
+
+    static bool is_exit_point(const CGrid&, const pos_t&);
+    static bool is_top_point(const CGrid&, const pos_t&);
+
+    static void run_to_exit(
+                              const CGrid&,
+                              const pos_t&,
+                              const std::function<bool(const CGrid&, const pos_t&)>&,
+                              bool use_y,
+                              std::vector<struct connection_t>&
+                            );
+
     static void from_mundane_grid(const CGrid&, Node&);
+
+    static void compare_connection_matrices(
+                                              const connection_matrix_t&,
+                                              const connection_matrix_t&,
+                                              connection_matrix_t&
+                                            );
+    static void get_connection_matrix(
+                                        const connection_matrix_t&, //entry to connection
+                                        const connection_matrix_t&,  //connection to exit
+                                        connection_matrix_t&,
+                                        __int128 = 0
+                                      );
+
     static void connect_horizontally(const Node&, const Node&, Node&);
     static void connect_vertically(const Node&, const Node&, Node&);
 
     Node();
-
-    const connection_matrix_t& get_connections() const;
+    Node(const Node&) = default;
 
     size_t get_width() const;
     size_t get_height() const;
 
-    __int128 get_x() const;
-    __int128 get_y() const;
+    std::string to_string() const;
 
-    void get_left_entries(std::unordered_set<pos_t>&) const;
-    void get_top_entries(std::unordered_set<pos_t>&) const;
-    void get_right_entries(std::unordered_set<pos_t>&) const;
-    void get_bottom_entries(std::unordered_set<pos_t>&) const;
 };
 
 
-void get_nodes(const struct FullyExpandedGrid&, std::unordered_map<char, std::shared_ptr<Node>>&);
-void expand_nodes(const struct FullyExpandedGrid&, std::unordered_map<char, std::shared_ptr<Node>>&);
 void get_input(struct FullyExpandedGrid&);
+void get_nodes(const struct FullyExpandedGrid&, std::unordered_map<char, std::shared_ptr<Node>>&);
 number_t solve();
 
 int main(int argc, char** argv){
@@ -189,535 +212,419 @@ void get_input(struct FullyExpandedGrid& fgrid){
   fgrid.grids[current_grid->name] = current_grid;
 }
 
+void get_nodes(const struct FullyExpandedGrid& fgrid, std::unordered_map<char, std::shared_ptr<Node>>& nodes){
+
+  nodes.clear();
+
+  for(const auto& rgrid : fgrid.grids){
+
+    std::shared_ptr<Node> node = std::make_shared<Node>();
+    Node::from_mundane_grid(rgrid.second->mundane_grid, *node);
+
+    nodes[rgrid.first] = node;
+  }
+
+}
+
 number_t solve(){
 
   struct FullyExpandedGrid fgrid;
   get_input(fgrid);
 
   std::unordered_map<char, std::shared_ptr<Node>> nodes;
-
   get_nodes(fgrid, nodes);
 
-  for(int i = 0; i < fgrid.n_expansions; i++) expand_nodes(fgrid, nodes);
+  const std::shared_ptr<Node>& tnode = nodes['T'];
 
+  std::shared_ptr<Node> new_node = std::make_shared<Node>();
+
+  Node::connect_horizontally(*tnode, *tnode, *new_node);
+
+  std::cout << "EEE" << "\n";
+
+  std::cout << (new_node->to_string()) << "\n";
 
   return 0;
 }
 
-void get_nodes(const struct FullyExpandedGrid& fgrid, std::unordered_map<char, std::shared_ptr<Node>>& char_to_node){
-
-  char_to_node.clear();
-
-  for(const auto& grid : fgrid.grids){
-
-    char name = grid.first;
-
-    const std::shared_ptr<struct RecursiveGrid>& rgrid = grid.second;
-
-    std::shared_ptr<Node> new_node = std::make_shared<Node>();
-
-    Node::from_mundane_grid(rgrid->mundane_grid, *new_node);
-
-    char_to_node[name] = new_node;
-
-    std::cout << "NAME: " << name << "\n";
-
-  }
-
-}
-
-void expand_nodes(
-    const FullyExpandedGrid& fgrid,
-    std::unordered_map<char, std::shared_ptr<Node>>& nodes
-) {
-    std::unordered_map<char, std::shared_ptr<Node>> new_nodes;
-    new_nodes.reserve(fgrid.grids.size());
-
-    // Retrieve an existing node without accidentally inserting one.
-    auto get_node = [&](char name) -> const std::shared_ptr<Node>& {
-        auto it = nodes.find(name);
-
-        if (it == nodes.end()) {
-            throw std::runtime_error(
-                "Unknown room reference: [" + std::string(1, name) + "]"
-            );
-        }
-
-        if (!it->second) {
-            throw std::runtime_error(
-                "Null node reference for room: [" + std::string(1, name) + "]"
-            );
-        }
-
-        return it->second;
-    };
-
-    // Expand every declared room.
-    for (const auto& [name, recursive_grid_ptr] : fgrid.grids) {
-
-        if (!recursive_grid_ptr) {
-            throw std::runtime_error(
-                "Null recursive grid for room: [" + std::string(1, name) + "]"
-            );
-        }
-
-        const CGrid& rgrid = recursive_grid_ptr->recursive_grid;
-
-        const auto height = rgrid.height();
-
-        if (height == 0) {
-            throw std::runtime_error(
-                "Empty recursive grid: [" + std::string(1, name) + "]"
-            );
-        }
-
-        const auto width = rgrid.width(0);
-
-        if (width == 0) {
-            throw std::runtime_error(
-                "Recursive grid has zero width: [" + std::string(1, name) + "]"
-            );
-        }
-
-        // Construct horizontally expanded rows.
-        std::vector<std::shared_ptr<Node>> rows;
-        rows.reserve(height);
-
-        for (__int128 i = 0; i < height; ++i) {
-
-            std::shared_ptr<Node> rownode = get_node(rgrid[i][0]);
-
-            for (__int128 j = 1; j < width; ++j) {
-
-                std::shared_ptr<Node> new_node = std::make_shared<Node>();
-
-                Node::connect_horizontally(
-                    *rownode,
-                    *get_node(rgrid[i][j]),
-                    *new_node
-                );
-
-                rownode = std::move(new_node);
-            }
-
-            rows.push_back(std::move(rownode));
-        }
-
-        // Connect the expanded rows vertically.
-        std::shared_ptr<Node> gridnode = rows.front();
-
-        for (std::size_t i = 1; i < rows.size(); ++i) {
-
-            std::shared_ptr<Node> new_node = std::make_shared<Node>();
-
-            Node::connect_vertically(
-                *gridnode,
-                *rows[i],
-                *new_node
-            );
-
-            gridnode = std::move(new_node);
-        }
-
-        new_nodes.emplace(name, std::move(gridnode));
-    }
-
-    // Replace the old nodes only after every expansion succeeded.
-    nodes = std::move(new_nodes);
-}
-
-const typename Node::connection_matrix_t& Node::get_connections() const {
-  return connections;
+bool Node::connection_t::operator<(const typename Node::connection_t& other) const {
+  return (this->distance < other.distance);
 }
 
 Node::Node(){}
 
-//general functions
-void Node::from_mundane_grid(const CGrid& mundane_grid, Node& node){
+size_t Node::get_width() const {return width;}
+size_t Node::get_height() const {return height;}
 
+bool Node::is_exit_point(const CGrid& mundane_grid, const pos_t& pos){
+  return (pos.x == (mundane_grid.width(0) - 1));
+}
+bool Node::is_top_point(const CGrid& mundane_grid, const pos_t& pos){
+  return (pos.y == 0);
+}
 
-  //finding all possible start and end nodes
-  node.connections.clear();
+std::string Node::to_string(const typename Node::connection_matrix_t& cmatrix) {
 
-  int width = mundane_grid.width(0);
-  int height = mundane_grid.height();
+  std::string s;
 
-  std::unordered_set<pos_t> entry_points;
+  for (const auto& p : cmatrix){
 
-  for(int i = 0; i < height; i++){
+    const __int128& entry = p.first;
+    const std::vector<struct connection_t>& conn = p.second;
 
-    pos_t left {0, i};
-    pos_t right {width-1, i};
+    for (const struct connection_t& cc : conn){
 
-    std::unordered_map<pos_t, __int128> mpl, mpr;
-
-    if (mundane_grid[left] == TILE) {node.connections[left] = mpl; entry_points.insert(left);}
-    if (mundane_grid[right] == TILE) {node.connections[right] = mpr; entry_points.insert(right);}
-
-  }
-
-  for(int i = 0; i < width; i++){
-
-    pos_t left {i, 0};
-    pos_t right {i, height-1};
-
-    std::unordered_map<pos_t, __int128> mpl, mpr;
-
-    if (mundane_grid[left] == TILE) {node.connections[left] = mpl; entry_points.insert(left);}
-    if (mundane_grid[right] == TILE) {node.connections[right] = mpr; entry_points.insert(right);}
-
-  }
-
-  for(const pos_t& pos : entry_points){
-    for(const pos_t& pos2 : entry_points){
-      if (pos == pos2) node.connections[pos][pos2] = 0;
-      else node.connections[pos][pos2] = INFINITY;
-    }
-  }
-
-  struct path_tile_t{
-
-    pos_t current_pos;
-    __int128 distance;
-  };
-
-  std::vector<pos_t> offsets = {
-                                  {-1, 0},
-                                  {0, 1},
-                                  {1, 0},
-                                  {0, -1}
-                                  };
-
-  for (const pos_t& pos : entry_points){
-
-    std::queue<struct path_tile_t> tiles;
-
-    struct path_tile_t start_pos {pos, 0};
-    tiles.push(start_pos);
-
-    std::unordered_map<pos_t, __int128> min_reached;
-    min_reached[start_pos.current_pos] = 0;
-
-    while (!tiles.empty()){
-
-      struct path_tile_t ptile = std::move(tiles.front());
-      tiles.pop();
-
-      if (entry_points.contains(ptile.current_pos) && ptile.distance < node.connections[pos][ptile.current_pos]){
-        node.connections[pos][ptile.current_pos] = ptile.distance;
-      }
-
-      for(const pos_t& off : offsets){
-
-        pos_t new_pos = ptile.current_pos + off;
-
-        if (!mundane_grid.inside(new_pos) || mundane_grid[new_pos] == OBSTACLE) continue;
-        if (min_reached.contains(new_pos) && min_reached[new_pos] < ptile.distance + 1) continue;
-
-        struct path_tile_t new_ptile {new_pos, ptile.distance + 1};
-
-        min_reached[new_pos] = ptile.distance+1;
-
-        tiles.push(new_ptile);
-      }
+      s += aoc::to_string(entry) + " -> " + aoc::to_string(cc.exit_point) + ": " + aoc::to_string(cc.distance) + "\n";
 
     }
 
+    s += "\n\n";
+
+  }
+  return std::move(s);
+}
+
+std::string Node::to_string() const {
+
+  std::string s;
+
+  s += "ENTRY POINTS: \n-----------------\n\n";
+
+  for(const __int128& p : entry_points){
+    s += aoc::to_string(p) + "\n";
+  }
+  s += "\n\n";
+
+  s += "EXIT POINTS: \n-----------------\n\n";
+
+  for(const __int128& p : exit_points){
+    s += aoc::to_string(p) + "\n";
+  }
+  s += "\n\n";
+
+  s += "TOP POINTS: \n-----------------\n\n";
+
+  for(const __int128& p : top_points){
+    s += aoc::to_string(p) + "\n";
+  }
+  s += "\n\n";
+
+  s += "BOTTOM POINTS: \n-----------------\n\n";
+
+  for(const __int128& p : bottom_points){
+    s += aoc::to_string(p) + "\n";
+  }
+  s += "\n\n";
+
+  s += "ENTRY -> EXIT\n----------------\n\n";
+
+  for(const __int128& p : entry_points){
+
+    const std::vector<struct connection_t>& vec = entry_points_to_exit_points.at(p);
+
+    for(const struct connection_t& conn : vec){
+      s += aoc::to_string(p) + " -> " + aoc::to_string(conn.exit_point) + ": " + aoc::to_string(conn.distance) + "\n";
+    }
+
+    s += "\n\n";
   }
 
+  s += "BOTTOM -> EXIT\n----------------\n\n";
 
+  for(const __int128& p : bottom_points){
 
-  node.width = width;
-  node.height = height;
-  node.x = 0;
-  node.y = 0;
-}
+    const std::vector<struct connection_t>& vec = bottom_points_to_exit_points.at(p);
 
-void Node::filter_entries(std::unordered_set<pos_t>& mp, const std::function<bool(const pos_t&)>& choose_func) const {
+    for(const struct connection_t& conn : vec){
+      s += aoc::to_string(p) + " -> " + aoc::to_string(conn.exit_point) + ": " + aoc::to_string(conn.distance) + "\n";
+    }
 
-  for(const auto& p : connections){
-    if (choose_func(p.first)) mp.insert(p.first);
+    s += "\n\n";
   }
 
+  s += "ENTRY -> TOP\n----------------\n\n";
+
+  for(const __int128& p : entry_points){
+
+    const std::vector<struct connection_t>& vec = entry_points_to_top_points.at(p);
+
+    for(const struct connection_t& conn : vec){
+      s += aoc::to_string(p) + " -> " + aoc::to_string(conn.exit_point) + ": " + aoc::to_string(conn.distance) + "\n";
+    }
+
+    s += "\n\n";
+  }
+
+  return s;
 }
 
-void Node::get_left_entries(std::unordered_set<pos_t>& s) const{
-  filter_entries(s, [&](const pos_t& pos){return (pos.x == 0);});
-}
-void Node::get_top_entries(std::unordered_set<pos_t>& s) const{
-  filter_entries(s, [&](const pos_t& pos){return (pos.y == 0);});
-}
-void Node::get_right_entries(std::unordered_set<pos_t>& s) const{
-  filter_entries(s, [&](const pos_t& pos){return (pos.x == (width-1));});
-}
-void Node::get_bottom_entries(std::unordered_set<pos_t>& s) const{
-  filter_entries(s, [&](const pos_t& pos){return (pos.y == (height-1));});
-}
+void Node::run_to_exit(
+                        const CGrid& mundane_grid,
+                        const pos_t& start_pos,
+                        const std::function<bool(const CGrid&, const pos_t&)>& is_exit,
+                        bool use_y,
+                        std::vector<typename Node::connection_t>& output
+                      ){
 
-size_t Node::get_width() const {
-  return width;
-}
+  std::vector<pos_t> offsets {
+                                {-1, 0},
+                                {1, 0},
+                                {0, 1},
+                                {0, -1}
+                              };
 
-size_t Node::get_height() const {
-  return height;
-}
+  std::unordered_map<pos_t, __int128> min_distances;
 
-__int128 Node::get_x() const {
-  return x;
-}
+  output.clear();
 
-__int128 Node::get_y() const {
-  return y;
-}
+  std::unordered_set<pos_t> end_positions_reached;
+  std::queue<pos_t> queued_positions;
+  queued_positions.push(start_pos);
 
-void Node::connect_horizontally(const Node& left_node, const Node& right_node, Node& output){
+  __int128 width = mundane_grid.width(0);
 
-  if (left_node.height != right_node.height) throw std::runtime_error("Both nodes need to be of the same height!");
-  if (left_node.x != right_node.x) throw std::runtime_error("Both nodes need to be in the same x-space.");
+  min_distances[start_pos] = 0;
 
-  std::unordered_set<pos_t> left_node_left_entries;
-  std::unordered_set<pos_t> left_node_top_entries;
-  std::unordered_set<pos_t> node_connection_entries;
-  std::unordered_set<pos_t> left_node_bottom_entries;
+  while (!queued_positions.empty()){
 
-  std::unordered_set<pos_t> right_node_top_entries;
-  std::unordered_set<pos_t> right_node_right_entries;
-  std::unordered_set<pos_t> right_node_bottom_entries;
+    pos_t pos = std::move(queued_positions.front());
+    queued_positions.pop();
 
-  left_node.get_left_entries(left_node_left_entries);
-  left_node.get_top_entries(left_node_top_entries);
-  left_node.get_right_entries(node_connection_entries);
-  left_node.get_bottom_entries(left_node_bottom_entries);
+    if (is_exit(mundane_grid, pos)){
+      end_positions_reached.insert(pos);
+      continue;
+    }
 
-  right_node.get_top_entries(right_node_top_entries);
-  right_node.get_right_entries(right_node_right_entries);
-  right_node.get_bottom_entries(right_node_bottom_entries);
+    for(const pos_t& off : offsets){
 
-  std::unordered_set<pos_t> left_node_entries;
-  std::unordered_set<pos_t> prev_right_node_entries;
+      pos_t new_pos = (pos + off);
 
-  left_node_entries.merge(left_node_left_entries);
-  left_node_entries.merge(left_node_top_entries);
-  left_node_entries.merge(left_node_bottom_entries);
+      if (!mundane_grid.inside(new_pos) || mundane_grid[new_pos] == OBSTACLE) continue;
+      if (min_distances.contains(new_pos) && (min_distances[pos] + 1) >= min_distances[new_pos]) continue;
 
-  prev_right_node_entries.merge(right_node_right_entries);
-  prev_right_node_entries.merge(right_node_top_entries);
-  prev_right_node_entries.merge(right_node_bottom_entries);
+      min_distances[new_pos] = (min_distances[pos] + 1);
+      queued_positions.push(new_pos);
 
-  const connection_matrix_t& left_node_connections = left_node.get_connections();
-  const connection_matrix_t& prev_right_node_connections = right_node.get_connections();
-
-  std::unordered_set<pos_t> right_node_entries;
-  connection_matrix_t right_node_connections;
-
-  for(const auto& p1 : prev_right_node_connections){
-
-    const pos_t& prev = p1.first;
-    pos_t new_pos {prev.x + left_node.width, prev.y};
-
-    for(const auto& p2 : prev_right_node_connections){
-
-      const pos_t& other_prev = p2.first;
-
-      pos_t second_pos {other_prev.x + left_node.width, other_prev.y};
-
-      if (!right_node_connections.contains(new_pos)){
-        std::unordered_map<pos_t, __int128> mp;
-        right_node_connections[new_pos] = mp;
-      }
-      right_node_connections[new_pos][second_pos] = prev_right_node_connections.at(prev).at(other_prev);
     }
 
   }
 
-  for (const pos_t& pos : prev_right_node_entries){
-    pos_t new_pos {pos.x + left_node.width, pos.y};
-    right_node_entries.insert(new_pos);
+  //now getting the min distances to the exit
+  for (const pos_t& pos : end_positions_reached){
+    output.push_back({(use_y ? pos.y : pos.x), min_distances[pos]});
+  }
+
+  std::sort(
+              output.begin(),
+              output.end()
+            );
+
+}
+
+void Node::from_mundane_grid(const CGrid& mundane_grid, Node& output_node) {
+
+  output_node.entry_points.clear();
+  output_node.top_points.clear();
+  output_node.exit_points.clear();
+  output_node.bottom_points.clear();
+
+  output_node.entry_points_to_exit_points.clear();
+  output_node.bottom_points_to_exit_points.clear();
+
+  __int128 height = mundane_grid.height();
+  __int128 width = mundane_grid.width(0);
+
+  output_node.width = width;
+  output_node.height = height;
+
+  //getting all entries
+  for(__int128 y = 0; y < height; y++){
+
+    pos_t entry_p {0, y};
+    pos_t exit_p {width-1, y};
+
+    if (mundane_grid[entry_p] == TILE) output_node.entry_points.insert(y);
+    if (mundane_grid[exit_p] == TILE) output_node.exit_points.insert(y);
+  }
+
+  for(__int128 x = 0; x < width; x++){
+
+    pos_t top_p {x, 0};
+    pos_t bottom_p {x, height-1};
+
+    if (mundane_grid[top_p] == TILE) output_node.top_points.insert(x);
+    if (mundane_grid[bottom_p] == TILE) output_node.bottom_points.insert(x);
+  }
+
+  for (const __int128& idx : output_node.entry_points){
+
+    std::vector<struct Node::connection_t> vec;
+    Node::run_to_exit(mundane_grid, {0, idx}, Node::is_exit_point, true, vec);
+    output_node.entry_points_to_exit_points[idx] = vec;
+  }
+
+  for (const __int128& idx : output_node.bottom_points){
+
+    std::vector<struct Node::connection_t> vec;
+    Node::run_to_exit(mundane_grid, {idx, (height-1)}, Node::is_exit_point, true, vec);
+    output_node.bottom_points_to_exit_points[idx] = vec;
+  }
+
+  for (const __int128& idx : output_node.entry_points){
+
+    std::vector<struct Node::connection_t> vec;
+    Node::run_to_exit(mundane_grid, {0, idx}, Node::is_top_point, false, vec);
+    output_node.entry_points_to_top_points[idx] = vec;
   }
 
 
-  connection_matrix_t new_connection_matrix;
+}
 
-  //adding the already known min connections
-  for(const pos_t& pos1 : left_node_entries){
-    for (const pos_t& pos2 : left_node_entries){
+void Node::compare_connection_matrices(
+                                          const typename Node::connection_matrix_t& m1,
+                                          const typename Node::connection_matrix_t& m2,
+                                          typename Node::connection_matrix_t& output_matrix
+                                        ){
 
-      if (!new_connection_matrix.contains(pos1)){
-        std::unordered_map<pos_t, __int128> mp;
-        new_connection_matrix[pos1] = mp;
+  output_matrix.clear();
+
+  std::unordered_set<__int128> keys;
+
+  for (const auto& K : m1) keys.insert(K.first);
+  for(const auto& K : m2) keys.insert(K.first);
+
+  for(const __int128& K : keys){
+
+    if (!m1.contains(K)) output_matrix[K] = m2.at(K);
+    else if (!m2.contains(K)) output_matrix[K] = m1.at(K);
+    else {
+
+      std::unordered_map<__int128, __int128> min_dists;
+
+      for (const struct connection_t& cc : m1.at(K)){
+        if (!min_dists.contains(cc.exit_point)) min_dists[cc.exit_point] = cc.distance;
+        else if (cc.distance < min_dists[cc.exit_point]) min_dists[cc.exit_point] = cc.distance;
       }
-      new_connection_matrix[pos1][pos2] = left_node_connections.at(pos1).at(pos2);
-    }
-  }
-
-  for(const pos_t& pos1 : right_node_entries){
-    for (const pos_t& pos2 : right_node_entries){
-
-      if (!new_connection_matrix.contains(pos1)){
-        std::unordered_map<pos_t, __int128> mp;
-        new_connection_matrix[pos1] = mp;
+      for (const struct connection_t& cc : m2.at(K)){
+        if (!min_dists.contains(cc.exit_point)) min_dists[cc.exit_point] = cc.distance;
+        else if (cc.distance < min_dists[cc.exit_point]) min_dists[cc.exit_point] = cc.distance;
       }
 
-      new_connection_matrix[pos1][pos2] = right_node_connections.at(pos1).at(pos2);
+      std::vector<struct connection_t> conns;
+
+      for(const auto& p : min_dists) conns.push_back({p.first, p.second});
+      std::sort(conns.begin(), conns.end());
+
+      output_matrix[K] = conns;
     }
+
+
   }
+}
 
+void Node::get_connection_matrix(
+                                    const typename Node::connection_matrix_t& entry_to_connection, //entry to connection
+                                    const typename Node::connection_matrix_t& connection_to_exit,  //connection to exit
+                                    typename Node::connection_matrix_t& output_matrix,
+                                    __int128 offset
+                                  ){
 
-  for(const pos_t& left_entry : left_node_entries){
-    for (const pos_t& right_entry : right_node_entries){
+    output_matrix.clear();
+    for (const auto& entry_pair : entry_to_connection){
 
-      //finding the min connection
-      __int128 mindist = INFINITY;
+      const __int128& entry_point = entry_pair.first;
+      const std::vector<struct connection_t>& entry_conns = entry_to_connection.at(entry_point);
 
-      for(const pos_t& connection : node_connection_entries){
+      std::unordered_map<__int128, __int128> exit_point_to_min_dist;
 
-        __int128 dist = INFINITY;
+      for(const struct connection_t& connection_point : entry_conns){
 
-        pos_t altered_connection {connection.x + left_node.width, connection.y};
+        for(const struct connection_t& exit_point : connection_to_exit.at(connection_point.exit_point)){
 
-        __int128 ldist = left_node_connections.at(left_entry).at(connection);
-        __int128 rdist = right_node_connections.at(altered_connection).at(right_entry);
+          __int128 full_distance = (connection_point.distance + exit_point.distance + 1);
 
-        if (ldist != INFINITY && rdist != INFINITY){
-          if ((ldist + rdist + 1) < mindist) mindist = (ldist + rdist + 1);
+          if (!exit_point_to_min_dist.contains(exit_point.exit_point))
+              exit_point_to_min_dist[exit_point.exit_point] = full_distance;
+          else if (full_distance < exit_point_to_min_dist[exit_point.exit_point])
+              exit_point_to_min_dist[exit_point.exit_point] = full_distance;
         }
+
       }
 
-      new_connection_matrix[left_entry][right_entry] = mindist;
-      new_connection_matrix[right_entry][left_entry] = mindist;
-    }
-  }
+      std::vector<struct connection_t> output_vec;
 
-  output.width = left_node.width + right_node.width;
-  output.height = right_node.height;
-  output.x = left_node.x;
-  output.y = left_node.y;
-  output.connections = new_connection_matrix;
+      for (const auto& minpair : exit_point_to_min_dist) output_vec.push_back({minpair.first + offset, minpair.second});
+      std::sort(output_vec.begin(), output_vec.end());
+
+      output_matrix[entry_point] = std::move(output_vec);
+    }
 
 }
 
-void Node::connect_vertically(const Node& top_node, const Node& bottom_node, Node& output){
+void Node::connect_horizontally(const Node& left_node, const Node& right_node, Node& output_node){
 
-  if (top_node.width != bottom_node.width) throw std::runtime_error("Both nodes need to be of the same width!");
-  if (top_node.y != bottom_node.y) throw std::runtime_error("Both nodes need to be in the same y-space.");
+  if (left_node.height != right_node.height) throw std::runtime_error("Left and right node have to have the same height!");
 
-  std::unordered_set<pos_t> top_node_left_entries;
-  std::unordered_set<pos_t> top_node_top_entries;
-  std::unordered_set<pos_t> node_connection_entries;
-  std::unordered_set<pos_t> top_node_bottom_entries;
+  connection_matrix_t entry_points_to_exit_points;
+  connection_matrix_t bottom_points_to_exit_points;
+  connection_matrix_t entry_points_to_top_points;
 
-  std::unordered_set<pos_t> bottom_node_top_entries;
-  std::unordered_set<pos_t> bottom_node_right_entries;
-  std::unordered_set<pos_t> bottom_node_bottom_entries;
+  //entry points to exit points
+  Node::get_connection_matrix(left_node.entry_points_to_exit_points, right_node.entry_points_to_exit_points, entry_points_to_exit_points);
+  //bottom points to exit points
+  Node::get_connection_matrix(left_node.bottom_points_to_exit_points, right_node.entry_points_to_exit_points, bottom_points_to_exit_points);
+  //entry points to top points
+  Node::get_connection_matrix(left_node.entry_points_to_exit_points, right_node.entry_points_to_top_points, entry_points_to_top_points, left_node.width);
 
-  top_node.get_left_entries(top_node_left_entries);
-  top_node.get_top_entries(top_node_top_entries);
-  top_node.get_right_entries(node_connection_entries);
-  top_node.get_bottom_entries(top_node_bottom_entries);
+  for(const auto& p : right_node.bottom_points_to_exit_points) {
 
-  bottom_node.get_top_entries(bottom_node_top_entries);
-  bottom_node.get_right_entries(bottom_node_right_entries);
-  bottom_node.get_bottom_entries(bottom_node_bottom_entries);
-
-  std::unordered_set<pos_t> top_node_entries;
-  std::unordered_set<pos_t> prev_bottom_node_entries;
-
-  top_node_entries.merge(top_node_left_entries);
-  top_node_entries.merge(top_node_top_entries);
-  top_node_entries.merge(top_node_bottom_entries);
-
-  prev_bottom_node_entries.merge(bottom_node_right_entries);
-  prev_bottom_node_entries.merge(bottom_node_top_entries);
-  prev_bottom_node_entries.merge(bottom_node_bottom_entries);
-
-  const connection_matrix_t& top_node_connections = top_node.get_connections();
-  const connection_matrix_t& prev_bottom_node_connections = bottom_node.get_connections();
-
-  std::unordered_set<pos_t> bottom_node_entries;
-  connection_matrix_t bottom_node_connections;
-
-  for(const auto& p1 : prev_bottom_node_connections){
-
-    const pos_t& prev = p1.first;
-    pos_t new_pos {prev.x, prev.y + top_node.height};
-
-    for(const auto& p2 : prev_bottom_node_connections){
-
-      const pos_t& other_prev = p2.first;
-
-      pos_t second_pos {other_prev.x, other_prev.y + top_node.height};
-
-      if (!bottom_node_connections.contains(new_pos)){
-        std::unordered_map<pos_t, __int128> mp;
-        bottom_node_connections[new_pos] = mp;
-      }
-      bottom_node_connections[new_pos][second_pos] = prev_bottom_node_connections.at(prev).at(other_prev);
-    }
+    bottom_points_to_exit_points[p.first + left_node.width] = right_node.bottom_points_to_exit_points.at(p.first);
 
   }
 
-  for (const pos_t& pos : prev_bottom_node_entries){
-    pos_t new_pos {pos.x, pos.y + top_node.height};
-    bottom_node_entries.insert(new_pos);
+  for(const auto& p : left_node.entry_points_to_top_points) {
+
+    entry_points_to_top_points[p.first].insert(
+                                                entry_points_to_top_points[p.first].end(),
+                                                p.second.begin(),
+                                                p.second.end()
+                                                );
+
   }
 
+  output_node.width = left_node.width + right_node.width;
+  output_node.height = left_node.height;
 
-  connection_matrix_t new_connection_matrix;
+  output_node.entry_points = left_node.entry_points;
+  output_node.exit_points = right_node.exit_points;
 
-  //adding the already known min connections
-  for(const pos_t& pos1 : top_node_entries){
-    for (const pos_t& pos2 : top_node_entries){
+  output_node.top_points.clear();
+  for(const __int128& top : left_node.top_points) output_node.top_points.insert(top);
+  for(const __int128& top : right_node.top_points) output_node.top_points.insert(top + left_node.width);
 
-      if (!new_connection_matrix.contains(pos1)){
-        std::unordered_map<pos_t, __int128> mp;
-        new_connection_matrix[pos1] = mp;
-      }
-      new_connection_matrix[pos1][pos2] = top_node_connections.at(pos1).at(pos2);
-    }
-  }
-
-  for(const pos_t& pos1 : bottom_node_entries){
-    for (const pos_t& pos2 : bottom_node_entries){
-
-      if (!new_connection_matrix.contains(pos1)){
-        std::unordered_map<pos_t, __int128> mp;
-        new_connection_matrix[pos1] = mp;
-      }
-
-      new_connection_matrix[pos1][pos2] = bottom_node_connections.at(pos1).at(pos2);
-    }
-  }
+  output_node.bottom_points.clear();
+  for(const __int128& bottom : left_node.bottom_points) output_node.bottom_points.insert(bottom);
+  for(const __int128& bottom : right_node.bottom_points) output_node.bottom_points.insert(bottom + left_node.width);
 
 
-  for(const pos_t& top_entry : top_node_entries){
-    for (const pos_t& bottom_entry : bottom_node_entries){
+  output_node.entry_points_to_exit_points = std::move(entry_points_to_exit_points);
+  output_node.bottom_points_to_exit_points = std::move(bottom_points_to_exit_points);
+  output_node.entry_points_to_top_points = std::move(entry_points_to_top_points);
+}
 
-      //finding the min connection
-      __int128 mindist = INFINITY;
+void Node::connect_vertically(const Node& top_node, const Node& bottom_node, Node& output_node){
 
-      for(const pos_t& connection : node_connection_entries){
+  if (top_node.width != bottom_node.width) throw std::runtime_error("Left and right node have to have the same width!");
 
-        __int128 dist = INFINITY;
+  connection_matrix_t entry_points_to_exit_points;
+  connection_matrix_t bottom_points_to_exit_points;
+  connection_matrix_t entry_points_to_top_points;
 
-        pos_t altered_connection {connection.x, connection.y + top_node.height};
+  //calculate top entry points to bottom entry points by using:
+  //top left -> top right -> bottom right
+  //top left -> bottom left -> bottom right
 
-        __int128 ldist = top_node_connections.at(top_entry).at(connection);
-        __int128 rdist = bottom_node_connections.at(altered_connection).at(bottom_entry);
-
-        if (ldist != INFINITY && rdist != INFINITY){
-          if ((ldist + rdist + 1) < mindist) mindist = (ldist + rdist + 1);
-        }
-      }
-
-      new_connection_matrix[top_entry][bottom_entry] = mindist;
-      new_connection_matrix[bottom_entry][top_entry] = mindist;
-    }
-  }
-
-  output.width = top_node.width;
-  output.height = top_node.height + bottom_node.height;
-  output.x = top_node.x;
-  output.y = top_node.y;
-  output.connections = new_connection_matrix;
-
+  output_node.entry_points_to_exit_points = std::move(entry_points_to_exit_points);
+  output_node.bottom_points_to_exit_points = std::move(bottom_points_to_exit_points);
+  output_node.entry_points_to_top_points = std::move(entry_points_to_top_points);
 }
